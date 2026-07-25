@@ -7,7 +7,12 @@
 
 import OSLog
 import SwiftUI
-import UIKit
+
+#if os(iOS)
+    import UIKit
+#elseif os(macOS)
+    import AppKit
+#endif
 
 @MainActor
 public enum ToastKit {
@@ -94,20 +99,12 @@ public enum ToastKit {
         currentDuration = duration
 
         guard let window = activeWindow() else {
-            logger.error("Unable to present toast because no UIWindowScene is available.")
+            logger.error("Unable to present toast because no active presentation window is available.")
             return false
         }
 
         let host = ToastHostView(isModal: isModal, content: content)
-        let controller = UIHostingController(rootView: host)
-        controller.view.backgroundColor = .clear
-
-        window.rootViewController = controller
-        window.isUserInteractionEnabled = true
-        window.passesThroughBackground = !isModal
-        window.alpha = 1
-        window.isHidden = false
-        window.makeKeyAndVisible()
+        window.present(host: host, isModal: isModal)
 
         scheduleDismissal(after: duration)
         return true
@@ -135,15 +132,7 @@ public enum ToastKit {
         toastInfoStore = nil
         currentPresentation = nil
 
-        guard let window else { return }
-        guard let controller = window.rootViewController else { return }
-
-        window.rootViewController = nil
-        window.isHidden = true
-        window.isUserInteractionEnabled = false
-        window.passesThroughBackground = true
-        window.interactiveFrames = []
-        controller.view.alpha = 1
+        window?.hidePresentedContent()
     }
 
     static func pauseDismissalForInteraction() {
@@ -173,6 +162,7 @@ public enum ToastKit {
     }
 
     private static func activeWindow() -> ToastWindow? {
+        #if os(iOS)
         guard let scene = ToastWindow.bestAvailableScene() else {
             window = nil
             return nil
@@ -185,6 +175,15 @@ public enum ToastKit {
         let toastWindow = ToastWindow(windowScene: scene)
         window = toastWindow
         return toastWindow
+        #elseif os(macOS)
+        if let window {
+            return window
+        }
+
+        let toastWindow = ToastWindow()
+        window = toastWindow
+        return toastWindow
+        #endif
     }
 
     private static func canUpdatePresentedLoadingToast(with toastInfo: ToastInfo, isModal: Bool) -> Bool {
@@ -200,7 +199,7 @@ public enum ToastKit {
             return false
         }
 
-        return window?.rootViewController != nil
+        return window?.hasPresentedContent == true
     }
 }
 
@@ -260,6 +259,7 @@ private struct ToastInteractiveFramePreferenceKey: PreferenceKey {
     }
 }
 
+#if os(iOS)
 final class ToastWindow: UIWindow {
     var passesThroughBackground = true
     var interactiveFrames: [CGRect] = []
@@ -311,7 +311,107 @@ final class ToastWindow: UIWindow {
     required init?(coder _: NSCoder) {
         return nil
     }
+
+    var hasPresentedContent: Bool {
+        rootViewController != nil
+    }
+
+    func present<Content: View>(host: ToastHostView<Content>, isModal: Bool) {
+        let controller = UIHostingController(rootView: host)
+        controller.view.backgroundColor = .clear
+        rootViewController = controller
+        isUserInteractionEnabled = true
+        passesThroughBackground = !isModal
+        alpha = 1
+        isHidden = false
+        makeKeyAndVisible()
+    }
+
+    func hidePresentedContent() {
+        rootViewController = nil
+        isHidden = true
+        isUserInteractionEnabled = false
+        passesThroughBackground = true
+        interactiveFrames = []
+    }
 }
+#elseif os(macOS)
+final class ToastWindow: NSWindow {
+    var passesThroughBackground = true {
+        didSet {
+            hostingView?.passesThroughBackground = passesThroughBackground
+        }
+    }
+    var interactiveFrames: [CGRect] = [] {
+        didSet {
+            hostingView?.interactiveFrames = interactiveFrames
+        }
+    }
+    private var hostingView: ToastHostingViewProtocol?
+
+    init() {
+        super.init(
+            contentRect: NSScreen.main?.frame ?? .zero,
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+
+        level = .floating
+        backgroundColor = .clear
+        isOpaque = false
+        hasShadow = false
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        isReleasedWhenClosed = false
+    }
+
+    var hasPresentedContent: Bool {
+        contentView != nil
+    }
+
+    func present<Content: View>(host: ToastHostView<Content>, isModal: Bool) {
+        let hostingView = ToastHostingView(rootView: host)
+        hostingView.passesThroughBackground = !isModal
+        hostingView.interactiveFrames = interactiveFrames
+        self.hostingView = hostingView
+        contentView = hostingView
+        setFrame(NSScreen.main?.frame ?? .zero, display: true)
+        alphaValue = 1
+        orderFrontRegardless()
+    }
+
+    func hidePresentedContent() {
+        contentView = nil
+        hostingView = nil
+        passesThroughBackground = true
+        interactiveFrames = []
+        orderOut(nil)
+    }
+}
+
+private protocol ToastHostingViewProtocol: AnyObject {
+    var passesThroughBackground: Bool { get set }
+    var interactiveFrames: [CGRect] { get set }
+}
+
+private final class ToastHostingView<Content: View>: NSHostingView<ToastHostView<Content>>, ToastHostingViewProtocol {
+    var passesThroughBackground = true
+    var interactiveFrames: [CGRect] = []
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard passesThroughBackground else {
+            return super.hitTest(point)
+        }
+
+        let expandedFrames = interactiveFrames.map { $0.insetBy(dx: -16, dy: -16) }
+        guard expandedFrames.contains(where: { $0.contains(point) }) else {
+            return nil
+        }
+
+        return super.hitTest(point)
+    }
+}
+#endif
 
 struct ToastHostView<Content: View>: View {
     let isModal: Bool
@@ -401,7 +501,7 @@ struct ToastHostView<Content: View>: View {
                 GeometryReader { proxy in
                     Color.clear.preference(
                         key: ToastInteractiveFramePreferenceKey.self,
-                        value: [proxy.frame(in: .global)]
+                        value: [proxy.frame(in: .named("ToastKitRoot"))]
                     )
                 }
             }
@@ -700,13 +800,13 @@ public struct CommonToast: View {
 
     @ViewBuilder
     private func toastMessage(_ msg: String) -> some View {
-        if #available(iOS 17.0, *), let numericValue = numericValue(in: msg) {
+        if #available(iOS 17.0, macOS 14.0, *), let numericValue = numericValue(in: msg) {
             Text(msg)
                 .lineSpacing(4)
                 .multilineTextAlignment(.leading)
                 .contentTransition(.numericText(value: numericValue))
                 .animation(.snappy(duration: 0.25), value: numericValue)
-        } else if #available(iOS 17.0, *) {
+        } else if #available(iOS 17.0, macOS 14.0, *) {
             Text(msg)
                 .lineSpacing(4)
                 .multilineTextAlignment(.leading)
@@ -753,20 +853,20 @@ private struct ToastSymbolEffectModifier: ViewModifier {
     @State private var isLoadingRotating = false
 
     func body(content: Content) -> some View {
-        if #available(iOS 17.0, *) {
+        if #available(iOS 17.0, macOS 14.0, *) {
             switch type {
             case .success:
                 content.symbolEffect(.bounce, options: .nonRepeating, value: trigger)
             case .warning:
                 content.symbolEffect(.bounce, value: trigger)
             case .error:
-                if #available(iOS 18.0, *) {
+                if #available(iOS 18.0, macOS 15.0, *) {
                     content.symbolEffect(.wiggle, value: trigger)
                 } else {
                     content.symbolEffect(.bounce, options: .repeat(2), value: trigger)
                 }
             case .loading:
-                if #available(iOS 18.0, *) {
+                if #available(iOS 18.0, macOS 15.0, *) {
                     content
                         .symbolEffect(.variableColor.iterative, options: .repeat(.continuous), isActive: true)
                 } else {
@@ -794,7 +894,7 @@ private struct ToastSurfaceModifier: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: style.cornerRadius, style: .continuous)
 
         #if compiler(>=6.4)
-            if #available(iOS 26.0, *) {
+            if #available(iOS 26.0, macOS 26.0, *) {
                 content
                     .glassEffect(.regular.tint(style.glassTintColor(for: type)), in: shape)
                     .overlay {

@@ -1,6 +1,6 @@
 # ToastKit
 
-ToastKit is a small SwiftUI toast presenter for iOS apps. It shows lightweight status messages in a separate `UIWindow`, supports blocking modal overlays, and lets users drag the toast up or down to dismiss it.
+ToastKit is a small SwiftUI toast presenter for iOS and macOS apps. It shows lightweight status messages in a dedicated presentation window, supports blocking modal overlays, and lets users drag the toast up or down to dismiss it.
 
 ## Screenshots
 <p align="center">
@@ -14,12 +14,12 @@ ToastKit is a small SwiftUI toast presenter for iOS apps. It shows lightweight s
 
 ## Requirements
 
-- iOS 16.0+
+- iOS 16.0+ or macOS 13.0+
 - Swift 6.0+
-- SwiftUI and UIKit
-- Xcode with an iOS SDK
+- SwiftUI (UIKit on iOS; AppKit on macOS)
+- Xcode with the corresponding iOS or macOS SDK
 
-ToastKit builds with an iOS 16 deployment target. On newer SDKs it can use the modern glass surface branch when available, while older runtime versions fall back to a colored SwiftUI surface.
+ToastKit builds with iOS 16 and macOS 13 deployment targets. On newer SDKs it can use the modern glass surface branch when available, while older runtime versions fall back to a colored SwiftUI surface.
 
 ## Installation
 
@@ -194,7 +194,7 @@ Available style options:
 
 ## Behavior Notes
 
-- ToastKit presents from the best available foreground `UIWindowScene`.
+- ToastKit presents from the best available foreground `UIWindowScene` on iOS, and from a dedicated floating `NSWindow` on macOS.
 - Showing a new toast replaces the current toast and resets the dismissal timer.
 - `ToastKit.showError` logs the error message through `OSLog`.
 - Non-modal mode only captures touches inside the toast hit area; the rest of the overlay window passes touches through.
@@ -202,13 +202,20 @@ Available style options:
 
 ## Development
 
-Build the iOS package target from the command line:
+Build the package target for iOS from the command line:
 
 ```bash
 swift build --sdk /path/to/iPhoneOS.sdk --triple arm64-apple-ios16.0
 ```
 
-`swift test` is not the primary validation command for this package because ToastKit imports UIKit and is iOS-only; plain SwiftPM tests build for macOS by default.
+Build and test the macOS package target with standard SwiftPM commands:
+
+```bash
+swift build
+swift test
+```
+
+The iOS target should be built with an iPhoneOS SDK and triple, as shown above.
 
 ## Demo App
 

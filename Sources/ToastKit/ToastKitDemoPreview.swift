@@ -10,7 +10,7 @@ public struct ToastKitDemoPreview: View {
 
     public var body: some View {
         ZStack {
-            if #available(iOS 18.0, *) {
+            if #available(iOS 18.0, macOS 15.0, *) {
                 MeshGradient(
                     width: 3,
                     height: 3,
