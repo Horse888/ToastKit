@@ -652,6 +652,7 @@ struct ToastHostView<Content: View>: View {
 
     private func interactiveContent(presentationOffset: CGFloat) -> some View {
         content
+            .frame(maxWidth: ToastKit.currentStyle.maxWidth)
             .fixedSize(horizontal: !isModal, vertical: false)
             .background {
                 GeometryReader { proxy in
@@ -894,6 +895,7 @@ public struct ToastStyle: Sendable {
     public var horizontalPadding: CGFloat
     public var verticalPadding: CGFloat
     public var contentHorizontalPadding: CGFloat
+    public var maxWidth: CGFloat
     public var topPadding: CGFloat
     public var cornerRadius: CGFloat
     public var borderWidth: CGFloat
@@ -920,6 +922,7 @@ public struct ToastStyle: Sendable {
         horizontalPadding: CGFloat = 10,
         verticalPadding: CGFloat = 10,
         contentHorizontalPadding: CGFloat = 30,
+        maxWidth: CGFloat = 450,
         topPadding: CGFloat = 8,
         cornerRadius: CGFloat = 999,
         borderWidth: CGFloat = 0.5,
@@ -945,6 +948,7 @@ public struct ToastStyle: Sendable {
         self.horizontalPadding = horizontalPadding
         self.verticalPadding = verticalPadding
         self.contentHorizontalPadding = contentHorizontalPadding
+        self.maxWidth = maxWidth
         self.topPadding = topPadding
         self.cornerRadius = cornerRadius
         self.borderWidth = borderWidth
@@ -1047,6 +1051,7 @@ public struct CommonToast: View {
         .foregroundStyle(style.foregroundColor)
         .padding(.horizontal, style.horizontalPadding)
         .padding(.vertical, style.verticalPadding)
+        .frame(maxWidth: style.maxWidth)
         .modifier(ToastSurfaceModifier(style: style, type: toastInfo.type))
         .padding(.horizontal, style.contentHorizontalPadding)
         .onAppear {
@@ -1060,12 +1065,14 @@ public struct CommonToast: View {
             Text(msg)
                 .lineSpacing(4)
                 .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
                 .contentTransition(.numericText(value: numericValue))
                 .animation(.smooth(duration: 0.25), value: numericValue)
         } else {
             Text(msg)
                 .lineSpacing(4)
                 .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

@@ -172,6 +172,7 @@ ToastKit.configure(
         horizontalPadding: 22,
         verticalPadding: 12,
         contentHorizontalPadding: 24,
+        maxWidth: 450,
         topPadding: 14,
         cornerRadius: 999,
         shadowRadius: 24,

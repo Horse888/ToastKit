@@ -72,6 +72,8 @@ import Testing
 
     #expect(defaultStyle.horizontalPadding == initializedStyle.horizontalPadding)
     #expect(defaultStyle.verticalPadding == initializedStyle.verticalPadding)
+    #expect(defaultStyle.maxWidth == 450)
+    #expect(defaultStyle.maxWidth == initializedStyle.maxWidth)
     #expect(defaultStyle.topPadding == initializedStyle.topPadding)
     #expect(defaultStyle.cornerRadius == initializedStyle.cornerRadius)
     #expect(defaultStyle.animationDuration == initializedStyle.animationDuration)
@@ -81,6 +83,10 @@ import Testing
 
 @Test func toastStyleAllowsDisablingMonospacedDigits() {
     #expect(!ToastStyle(monospacedDigits: false).monospacedDigits)
+}
+
+@Test func toastStyleAllowsCustomMaximumWidth() {
+    #expect(ToastStyle(maxWidth: 320).maxWidth == 320)
 }
 
 @Test func dragTransitionDismissesUpwardAndDownwardGestures() {
