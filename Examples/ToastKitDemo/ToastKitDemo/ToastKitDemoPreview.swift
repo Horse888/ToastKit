@@ -2,10 +2,12 @@ import SwiftUI
 import ToastKit
 
 public struct ToastKitDemoPreview: View {
+    @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
     @State private var isModal = false
     @State private var duration = 2.0
     @State private var didRunShowcase = false
     @State private var loadingTask: Task<Void, Never>?
+    @State private var isMeshFlowing = false
 
     public init() {}
 
@@ -15,11 +17,7 @@ public struct ToastKitDemoPreview: View {
                 MeshGradient(
                     width: 3,
                     height: 3,
-                    points: [
-                        [0.0, 0.0], [0.5, 0.0], [1.0, 0.0],
-                        [0.0, 0.5], [0.5, 0.45], [1.0, 0.5],
-                        [0.0, 1.0], [0.5, 1.0], [1.0, 1.0]
-                    ],
+                    points: meshPoints,
                     colors: [
                         .blue,
                         .purple,
@@ -33,6 +31,15 @@ public struct ToastKitDemoPreview: View {
                     ]
                 )
                 .ignoresSafeArea()
+                .animation(
+                    accessibilityReduceMotion
+                        ? nil
+                        : .easeInOut(duration: 8).repeatForever(autoreverses: true),
+                    value: isMeshFlowing
+                )
+                .onAppear {
+                    isMeshFlowing = true
+                }
             } else {
                 LinearGradient(
                     colors: [
@@ -104,6 +111,22 @@ public struct ToastKitDemoPreview: View {
             guard !didRunShowcase else { return }
             didRunShowcase = true
             await runShowcase()
+        }
+    }
+
+    private var meshPoints: [SIMD2<Float>] {
+        if isMeshFlowing {
+            [
+                [0.0, 0.0], [0.62, 0.0], [1.0, 0.0],
+                [0.0, 0.62], [0.38, 0.60], [1.0, 0.38],
+                [0.0, 1.0], [0.62, 1.0], [1.0, 1.0]
+            ]
+        } else {
+            [
+                [0.0, 0.0], [0.38, 0.0], [1.0, 0.0],
+                [0.0, 0.38], [0.62, 0.40], [1.0, 0.62],
+                [0.0, 1.0], [0.38, 1.0], [1.0, 1.0]
+            ]
         }
     }
 
