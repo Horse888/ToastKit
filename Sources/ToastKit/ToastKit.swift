@@ -5,7 +5,7 @@
 //  Created by Dio on 2026/1/11.
 //
 
-import OSLog
+@preconcurrency import OSLog
 import SwiftUI
 
 #if os(iOS)

@@ -49,7 +49,7 @@ public struct ToastKitDemoPreview: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("ToastKit")
                         .font(.system(size: 42, weight: .bold, design: .rounded))
-                    Text("Interactive SwiftUI toast presentation")
+                    Text("Elegant, interactive toast notifications for SwiftUI")
                         .font(.headline)
                         .foregroundStyle(.secondary)
                 }
@@ -96,14 +96,14 @@ public struct ToastKitDemoPreview: View {
             }
             .padding(24)
         }
-        .onAppear {
-            configureToastStyle()
-        }
-        .task {
-            guard !didRunShowcase else { return }
-            didRunShowcase = true
-            await runShowcase()
-        }
+//        .onAppear {
+//            configureToastStyle()
+//        }
+//        .task {
+//            guard !didRunShowcase else { return }
+//            didRunShowcase = true
+//            await runShowcase()
+//        }
     }
 
     private func meshPoints(at date: Date) -> [SIMD2<Float>] {
@@ -119,16 +119,16 @@ public struct ToastKitDemoPreview: View {
             Float(
                 center
                     + sin(time * speed + phase) * amplitude
-                    + sin(time * speed * 0.43 + phase * 1.7) * amplitude * 0.32
+                    + sin(time * speed * 0.93 + phase * 1.7) * amplitude * 0.32
             )
         }
 
-        let topX = value(amplitude: 0.16, speed: 0.31, phase: 0.2)
-        let leftY = value(amplitude: 0.15, speed: 0.27, phase: 1.3)
-        let centerX = value(amplitude: 0.20, speed: 0.23, phase: 2.1)
-        let centerY = value(amplitude: 0.20, speed: 0.29, phase: 4.2)
-        let rightY = value(amplitude: 0.15, speed: 0.33, phase: 3.4)
-        let bottomX = value(amplitude: 0.16, speed: 0.25, phase: 5.1)
+        let topX = value(amplitude: 0.16, speed: 2, phase: 0.2)
+        let leftY = value(amplitude: 0.15, speed: 7, phase: 1.3)
+        let centerX = value(amplitude: 0.20, speed: 3, phase: 12.1)
+        let centerY = value(amplitude: 0.20, speed: 9, phase: 4.2)
+        let rightY = value(amplitude: 0.15, speed: 3, phase: 34)
+        let bottomX = value(amplitude: 0.16, speed: 5, phase: 5.1)
 
         return [
             [0.0, 0.0], [topX, 0.0], [1.0, 0.0],
@@ -137,20 +137,20 @@ public struct ToastKitDemoPreview: View {
         ]
     }
 
-    private func configureToastStyle() {
-        ToastKit.configure(
-            style: ToastStyle(
-                font: .system(size: 16, weight: .semibold),
-                symbolFont: .system(size: 24, weight: .bold),
-                horizontalPadding: 22,
-                verticalPadding: 13,
-                contentHorizontalPadding: 24,
-                topPadding: 14,
-                shadowRadius: 24,
-                shadowY: 6
-            )
-        )
-    }
+//    private func configureToastStyle() {
+//        ToastKit.configure(
+//            style: ToastStyle(
+//                font: .system(size: 16, weight: .semibold),
+//                symbolFont: .system(size: 24, weight: .bold),
+//                horizontalPadding: 22,
+//                verticalPadding: 13,
+//                contentHorizontalPadding: 24,
+//                topPadding: 14,
+//                shadowRadius: 24,
+//                shadowY: 6
+//            )
+//        )
+//    }
 
     private func show(_ demoToast: DemoToast) {
         ToastKit.show(demoToast.toastInfo, duration: duration, isModal: isModal)
@@ -175,7 +175,7 @@ public struct ToastKitDemoPreview: View {
 
             await MainActor.run {
                 ToastKit.show(
-                    ToastInfo(type: .success, msg: "Sync complete"),
+                    ToastInfo(type: .success, msg: "Everything is in sync."),
                     duration: duration,
                     isModal: isModal
                 )
@@ -225,9 +225,9 @@ public struct ToastKitDemoPreview: View {
                     .foregroundStyle(.purple)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Custom toast")
+                    Text("Designed for your app")
                         .font(.headline)
-                    Text("Bring any SwiftUI view. Let's test with a long text, you can check if the layout is ok.")
+                    Text("Compose any SwiftUI view to create a toast that feels right at home in your interface.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(nil)
@@ -265,7 +265,7 @@ public struct ToastKitDemoPreview: View {
             try? await Task.sleep(for: .milliseconds(loadingDelay(for: progress)))
         }
 
-        ToastKit.show(ToastInfo(type: .success, msg: "Sync complete"), duration: 1.1, isModal: false)
+        ToastKit.show(ToastInfo(type: .success, msg: "Everything is in sync."), duration: 1.1, isModal: false)
     }
 }
 
@@ -277,11 +277,11 @@ private enum DemoToast {
     var toastInfo: ToastInfo {
         switch self {
         case .success:
-            ToastInfo(type: .success, msg: "Saved successfully")
+            ToastInfo(type: .success, msg: "Your changes have been saved. Everything is up to date, so you can continue with confidence.")
         case .warning:
-            ToastInfo(type: .warning, msg: "Network connection is unstable")
+            ToastInfo(type: .warning, msg: "Your connection appears unstable. Some updates may take a little longer.")
         case .error:
-            ToastInfo(type: .error, msg: "Save failed. Please try again.")
+            ToastInfo(type: .error, msg: "We couldn’t save your changes. Please check your connection and try again.")
         }
     }
 }
