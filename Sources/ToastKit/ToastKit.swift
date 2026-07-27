@@ -308,6 +308,17 @@ private struct ToastInteractiveFramePreferenceKey: PreferenceKey {
     }
 }
 
+private struct ToastPresentationHeightKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
+private extension EnvironmentValues {
+    var toastPresentationHeight: CGFloat {
+        get { self[ToastPresentationHeightKey.self] }
+        set { self[ToastPresentationHeightKey.self] = newValue }
+    }
+}
+
 #if os(iOS)
 final class ToastWindow: UIWindow {
     var passesThroughBackground = true
@@ -612,6 +623,7 @@ struct ToastHostView<Content: View>: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 }
             }
+            .environment(\.toastPresentationHeight, proxy.size.height)
         }
         .coordinateSpace(name: "ToastKitRoot")
         .onPreferenceChange(ToastInteractiveFramePreferenceKey.self) { frames in
@@ -804,6 +816,7 @@ private final class ToastInfoStore: ObservableObject {
     @Published private(set) var outgoingToastInfo: ToastInfo?
     @Published private(set) var transitionID = 0
     @Published private(set) var animatesNumericText = false
+    @Published private(set) var isIncomingToastTransitioning = false
 
     init(toastInfo: ToastInfo) {
         self.toastInfo = toastInfo
@@ -817,8 +830,17 @@ private final class ToastInfoStore: ObservableObject {
     func transition(to toastInfo: ToastInfo) {
         animatesNumericText = false
         outgoingToastInfo = self.toastInfo
+        isIncomingToastTransitioning = true
         self.toastInfo = toastInfo
         transitionID &+= 1
+    }
+
+    func finishIncomingToastTransition(for transitionID: Int) {
+        guard self.transitionID == transitionID else {
+            return
+        }
+
+        isIncomingToastTransitioning = false
     }
 
     func clearOutgoingToast(for transitionID: Int) {
@@ -1047,8 +1069,8 @@ public struct CommonToast: View {
 @MainActor
 private struct LiveCommonToast: View {
     @ObservedObject var store: ToastInfoStore
+    @Environment(\.toastPresentationHeight) private var presentationHeight
     let style: ToastStyle
-    @State private var outgoingOffset: CGFloat = 0
     @State private var outgoingBlurRadius: CGFloat = 0
     @State private var outgoingOpacity = 1.0
 
@@ -1056,7 +1078,6 @@ private struct LiveCommonToast: View {
         ZStack {
             if let outgoingToastInfo = store.outgoingToastInfo {
                 CommonToast(toastInfo: outgoingToastInfo, style: style)
-                    .offset(y: outgoingOffset)
                     .blur(radius: outgoingBlurRadius)
                     .opacity(outgoingOpacity)
                     .zIndex(0)
@@ -1067,6 +1088,11 @@ private struct LiveCommonToast: View {
                 style: style,
                 animatesNumericText: store.animatesNumericText
             )
+                .offset(y: store.isIncomingToastTransitioning ? -(presentationHeight + style.topPadding) : 0)
+                .animation(
+                    .spring(response: style.animationDuration, dampingFraction: 0.82),
+                    value: store.isIncomingToastTransitioning
+                )
                 .zIndex(1)
         }
         .onChange(of: store.transitionID) { transitionID in
@@ -1075,7 +1101,6 @@ private struct LiveCommonToast: View {
     }
 
     private func animateOutgoingToast(for transitionID: Int) {
-        outgoingOffset = 0
         outgoingBlurRadius = 0
         outgoingOpacity = 1
 
@@ -1085,9 +1110,12 @@ private struct LiveCommonToast: View {
             }
 
             withAnimation(.easeOut(duration: 0.18)) {
-                outgoingOffset = 56
-                outgoingBlurRadius = 10
+                outgoingBlurRadius = 6
                 outgoingOpacity = 0
+            }
+
+            withAnimation(.spring(response: style.animationDuration, dampingFraction: 0.82)) {
+                store.finishIncomingToastTransition(for: transitionID)
             }
         }
 
