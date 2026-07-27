@@ -1085,7 +1085,7 @@ private struct LiveCommonToast: View {
             }
 
             withAnimation(.easeOut(duration: 0.18)) {
-                outgoingOffset = 220
+                outgoingOffset = 56
                 outgoingBlurRadius = 10
                 outgoingOpacity = 0
             }
