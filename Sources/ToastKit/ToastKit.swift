@@ -552,6 +552,10 @@ struct ToastHostView<Content: View>: View {
     let isModal: Bool
     let content: Content
     @State private var isVisible = false
+    @State private var isDismissing = false
+    @State private var dismissalOffset: CGFloat = 0
+    @State private var dismissalBlurRadius: CGFloat = 0
+    @State private var dismissalOpacity = 1.0
     @GestureState private var dragOffset: CGSize = .zero
     @State private var isDragging = false
     private let interactiveTransition = ToastInteractiveTransition()
@@ -574,17 +578,19 @@ struct ToastHostView<Content: View>: View {
     }
 
     private var toastOpacity: Double {
-        interactiveTransition.opacity(for: offsetY)
+        interactiveTransition.opacity(for: offsetY) * dismissalOpacity
     }
 
     var body: some View {
         GeometryReader { proxy in
-            let presentationOffset = isVisible ? 0 : -(proxy.size.height + ToastKit.currentStyle.topPadding)
+            let presentationOffset = isVisible
+                ? dismissalOffset
+                : -(proxy.size.height + ToastKit.currentStyle.topPadding)
 
             ZStack(alignment: .top) {
                 if isModal {
                     ToastKit.currentStyle.modalOverlayColor
-                        .opacity(isVisible ? 1 : 0)
+                        .opacity(isVisible && !isDismissing ? 1 : 0)
                         .ignoresSafeArea()
                 }
 
@@ -643,7 +649,7 @@ struct ToastHostView<Content: View>: View {
             .offset(y: presentationOffset + offsetY)
             .scaleEffect(scale)
             .opacity(toastOpacity)
-            .blur(radius: blurRadius)
+            .blur(radius: blurRadius + dismissalBlurRadius)
             .highPriorityGesture(
                 DragGesture(minimumDistance: 2)
                     .onChanged { _ in
@@ -671,21 +677,38 @@ struct ToastHostView<Content: View>: View {
     }
 
     private func dismiss(reason: ToastDismissReason) {
-        let animation: Animation = switch reason {
+        let animation: Animation
+        let offset: CGFloat
+        let blurRadius: CGFloat
+        let delay: Duration
+
+        switch reason {
         case .dragDown:
-            .easeOut(duration: 0.22)
+            animation = .easeOut(duration: 0.22)
+            offset = 160
+            blurRadius = 12
+            delay = .milliseconds(240)
         case .dragUp:
-            .easeOut(duration: 0.18)
+            animation = .easeOut(duration: 0.18)
+            offset = -160
+            blurRadius = 12
+            delay = .milliseconds(200)
         case .timeout, .programmatic:
-            .easeOut(duration: 0.2)
+            animation = .easeIn(duration: 0.22)
+            offset = -32
+            blurRadius = 14
+            delay = .milliseconds(240)
         }
 
         withAnimation(animation) {
-            isVisible = false
+            isDismissing = true
+            dismissalOffset = offset
+            dismissalBlurRadius = blurRadius
+            dismissalOpacity = 0
         }
 
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(240))
+            try? await Task.sleep(for: delay)
             ToastKit.finishHide()
         }
     }
@@ -1026,7 +1049,6 @@ private struct LiveCommonToast: View {
     @ObservedObject var store: ToastInfoStore
     let style: ToastStyle
     @State private var outgoingOffset: CGFloat = 0
-    @State private var outgoingScale: CGFloat = 1
     @State private var outgoingBlurRadius: CGFloat = 0
     @State private var outgoingOpacity = 1.0
 
@@ -1035,7 +1057,6 @@ private struct LiveCommonToast: View {
             if let outgoingToastInfo = store.outgoingToastInfo {
                 CommonToast(toastInfo: outgoingToastInfo, style: style)
                     .offset(y: outgoingOffset)
-                    .scaleEffect(outgoingScale)
                     .blur(radius: outgoingBlurRadius)
                     .opacity(outgoingOpacity)
                     .zIndex(0)
@@ -1055,7 +1076,6 @@ private struct LiveCommonToast: View {
 
     private func animateOutgoingToast(for transitionID: Int) {
         outgoingOffset = 0
-        outgoingScale = 1
         outgoingBlurRadius = 0
         outgoingOpacity = 1
 
@@ -1064,16 +1084,15 @@ private struct LiveCommonToast: View {
                 return
             }
 
-            withAnimation(.easeOut(duration: 0.28)) {
-                outgoingOffset = 110
-                outgoingScale = 0.88
-                outgoingBlurRadius = 12
+            withAnimation(.easeOut(duration: 0.18)) {
+                outgoingOffset = 220
+                outgoingBlurRadius = 10
                 outgoingOpacity = 0
             }
         }
 
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(300))
+            try? await Task.sleep(for: .milliseconds(200))
             store.clearOutgoingToast(for: transitionID)
         }
     }
