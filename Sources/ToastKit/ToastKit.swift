@@ -544,6 +544,10 @@ private final class ToastHostingView<Content: View>: NSHostingView<ToastHostView
     var passesThroughBackground = true
     var interactiveFrames: [CGRect] = []
 
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        true
+    }
+
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard passesThroughBackground else {
             return super.hitTest(point)
