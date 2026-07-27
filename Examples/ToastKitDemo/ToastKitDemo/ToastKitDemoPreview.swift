@@ -227,9 +227,12 @@ public struct ToastKitDemoPreview: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Custom toast")
                         .font(.headline)
-                    Text("Bring any SwiftUI view")
+                    Text("Bring any SwiftUI view. Let's test with a long text, you can check if the layout is ok.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .lineLimit(nil)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .layoutPriority(1)
                 }
             }
             .padding(.horizontal, 18)
