@@ -7,39 +7,31 @@ public struct ToastKitDemoPreview: View {
     @State private var duration = 2.0
     @State private var didRunShowcase = false
     @State private var loadingTask: Task<Void, Never>?
-    @State private var isMeshFlowing = false
 
     public init() {}
 
     public var body: some View {
         ZStack {
             if #available(iOS 18.0, macOS 15.0, *) {
-                MeshGradient(
-                    width: 3,
-                    height: 3,
-                    points: meshPoints,
-                    colors: [
-                        .blue,
-                        .purple,
-                        .cyan,
-                        .mint,
-                        .indigo,
-                        .teal,
-                        .orange,
-                        .pink,
-                        .yellow
-                    ]
-                )
-                .ignoresSafeArea()
-                .animation(
-                    accessibilityReduceMotion
-                        ? nil
-                        : .easeInOut(duration: 8).repeatForever(autoreverses: true),
-                    value: isMeshFlowing
-                )
-                .onAppear {
-                    isMeshFlowing = true
+                TimelineView(.animation(minimumInterval: 1 / 30, paused: accessibilityReduceMotion)) { context in
+                    MeshGradient(
+                        width: 3,
+                        height: 3,
+                        points: meshPoints(at: context.date),
+                        colors: [
+                            .blue,
+                            .purple,
+                            .cyan,
+                            .mint,
+                            .indigo,
+                            .teal,
+                            .orange,
+                            .pink,
+                            .yellow
+                        ]
+                    )
                 }
+                .ignoresSafeArea()
             } else {
                 LinearGradient(
                     colors: [
@@ -114,20 +106,35 @@ public struct ToastKitDemoPreview: View {
         }
     }
 
-    private var meshPoints: [SIMD2<Float>] {
-        if isMeshFlowing {
-            [
-                [0.0, 0.0], [0.62, 0.0], [1.0, 0.0],
-                [0.0, 0.62], [0.38, 0.60], [1.0, 0.38],
-                [0.0, 1.0], [0.62, 1.0], [1.0, 1.0]
-            ]
-        } else {
-            [
-                [0.0, 0.0], [0.38, 0.0], [1.0, 0.0],
-                [0.0, 0.38], [0.62, 0.40], [1.0, 0.62],
-                [0.0, 1.0], [0.38, 1.0], [1.0, 1.0]
-            ]
+    private func meshPoints(at date: Date) -> [SIMD2<Float>] {
+        let time = date.timeIntervalSinceReferenceDate
+            .truncatingRemainder(dividingBy: 240)
+
+        func value(
+            center: Double = 0.5,
+            amplitude: Double,
+            speed: Double,
+            phase: Double
+        ) -> Float {
+            Float(
+                center
+                    + sin(time * speed + phase) * amplitude
+                    + sin(time * speed * 0.43 + phase * 1.7) * amplitude * 0.32
+            )
         }
+
+        let topX = value(amplitude: 0.16, speed: 0.31, phase: 0.2)
+        let leftY = value(amplitude: 0.15, speed: 0.27, phase: 1.3)
+        let centerX = value(amplitude: 0.20, speed: 0.23, phase: 2.1)
+        let centerY = value(amplitude: 0.20, speed: 0.29, phase: 4.2)
+        let rightY = value(amplitude: 0.15, speed: 0.33, phase: 3.4)
+        let bottomX = value(amplitude: 0.16, speed: 0.25, phase: 5.1)
+
+        return [
+            [0.0, 0.0], [topX, 0.0], [1.0, 0.0],
+            [0.0, leftY], [centerX, centerY], [1.0, rightY],
+            [0.0, 1.0], [bottomX, 1.0], [1.0, 1.0]
+        ]
     }
 
     private func configureToastStyle() {
