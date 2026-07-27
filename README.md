@@ -229,7 +229,7 @@ open Examples/ToastKitDemo/ToastKitDemo.xcodeproj
 
 Select the `ToastKitDemo` scheme to run a real app on an iOS Simulator or on macOS. The project references this repository as a local Swift package, so the package source under `Sources/ToastKit` remains directly editable from Xcode while the demo is running.
 
-The shared `ToastKitDemoPreview` library target provides the demo interface and supports SwiftUI Canvas. The Xcode app target only supplies the platform application bundle required by iOS Simulator and macOS.
+The demo interface and its SwiftUI previews live entirely inside the example Xcode project. They are not package products and are not compiled or linked when an app depends on ToastKit.
 
 To record a GIF:
 

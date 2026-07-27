@@ -15,23 +15,12 @@ let package = Package(
             name: "ToastKit",
             targets: ["ToastKit"]
         ),
-        .library(
-            name: "ToastKitDemoPreview",
-            targets: ["ToastKitDemoPreview"]
-        ),
     ],
     targets: [
         // Targets are the basic building blocks of a package, defining a module or a test suite.
         // Targets can depend on other targets in this package and products from dependencies.
         .target(
             name: "ToastKit",
-            swiftSettings: [
-                .enableUpcomingFeature("ApproachableConcurrency"),
-            ],
-        ),
-        .target(
-            name: "ToastKitDemoPreview",
-            dependencies: ["ToastKit"],
             swiftSettings: [
                 .enableUpcomingFeature("ApproachableConcurrency"),
             ],

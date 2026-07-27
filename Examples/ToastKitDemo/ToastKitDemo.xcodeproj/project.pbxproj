@@ -8,12 +8,14 @@
 
 /* Begin PBXBuildFile section */
 		1A4C0B772C10E3A100000001 /* ToastKitDemoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4C0B762C10E3A100000001 /* ToastKitDemoApp.swift */; };
-		1A4C0B832C10E3A100000001 /* ToastKitDemoPreview in Frameworks */ = {isa = PBXBuildFile; productRef = 1A4C0B822C10E3A100000001 /* ToastKitDemoPreview */; };
+		1A4C0B792C10E3A100000001 /* ToastKitDemoPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4C0B782C10E3A100000001 /* ToastKitDemoPreview.swift */; };
+		1A4C0B832C10E3A100000001 /* ToastKit in Frameworks */ = {isa = PBXBuildFile; productRef = 1A4C0B822C10E3A100000001 /* ToastKit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		1A4C0B732C10E3A100000001 /* ToastKitDemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ToastKitDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1A4C0B762C10E3A100000001 /* ToastKitDemoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToastKitDemoApp.swift; sourceTree = "<group>"; };
+		1A4C0B782C10E3A100000001 /* ToastKitDemoPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToastKitDemoPreview.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -21,7 +23,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				1A4C0B832C10E3A100000001 /* ToastKitDemoPreview in Frameworks */,
+				1A4C0B832C10E3A100000001 /* ToastKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -48,6 +50,7 @@
 			isa = PBXGroup;
 			children = (
 				1A4C0B762C10E3A100000001 /* ToastKitDemoApp.swift */,
+				1A4C0B782C10E3A100000001 /* ToastKitDemoPreview.swift */,
 			);
 			path = ToastKitDemo;
 			sourceTree = "<group>";
@@ -69,7 +72,7 @@
 			);
 			name = ToastKitDemo;
 			packageProductDependencies = (
-				1A4C0B822C10E3A100000001 /* ToastKitDemoPreview */,
+				1A4C0B822C10E3A100000001 /* ToastKit */,
 			);
 			productName = ToastKitDemo;
 			productReference = 1A4C0B732C10E3A100000001 /* ToastKitDemo.app */;
@@ -127,6 +130,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				1A4C0B772C10E3A100000001 /* ToastKitDemoApp.swift in Sources */,
+				1A4C0B792C10E3A100000001 /* ToastKitDemoPreview.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -346,9 +350,9 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		1A4C0B822C10E3A100000001 /* ToastKitDemoPreview */ = {
+		1A4C0B822C10E3A100000001 /* ToastKit */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = ToastKitDemoPreview;
+			productName = ToastKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
