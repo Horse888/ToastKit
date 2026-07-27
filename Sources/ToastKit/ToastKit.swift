@@ -381,6 +381,7 @@ final class ToastWindow: NSWindow {
     }
     private var hostingView: ToastHostingViewProtocol?
     private weak var parentToastWindow: NSWindow?
+    private var parentWindowObservationTokens: [NSObjectProtocol] = []
 
     init(parentWindow: NSWindow?) {
         super.init(
@@ -462,7 +463,39 @@ final class ToastWindow: NSWindow {
         }
 
         parentToastWindow = parentWindow
+        observeParentWindow(parentWindow)
         syncFrameToParentWindow()
+    }
+
+    private func observeParentWindow(_ parentWindow: NSWindow?) {
+        removeParentWindowObservers()
+
+        guard let parentWindow else {
+            return
+        }
+
+        let notificationCenter = NotificationCenter.default
+        let notifications: [Notification.Name] = [
+            NSWindow.didMoveNotification,
+            NSWindow.didResizeNotification,
+            NSWindow.didChangeScreenNotification,
+            NSWindow.didEnterFullScreenNotification,
+            NSWindow.didExitFullScreenNotification,
+        ]
+
+        parentWindowObservationTokens = notifications.map { name in
+            notificationCenter.addObserver(forName: name, object: parentWindow, queue: .main) { [weak self] _ in
+                Task { @MainActor in
+                    self?.syncFrameToParentWindow()
+                }
+            }
+        }
+    }
+
+    private func removeParentWindowObservers() {
+        let notificationCenter = NotificationCenter.default
+        parentWindowObservationTokens.forEach(notificationCenter.removeObserver)
+        parentWindowObservationTokens = []
     }
 
     private func syncFrameToParentWindow() {
