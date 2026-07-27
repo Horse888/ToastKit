@@ -219,36 +219,13 @@ The iOS target should be built with an iPhoneOS SDK and triple, as shown above.
 
 ## Demo App
 
-Open the demo project in Xcode:
+The package includes a runnable macOS SwiftUI demo target. Open `Package.swift` in Xcode and select the `ToastKitDemo` scheme, or run it from the command line:
 
 ```bash
-open Examples/ToastKitDemo/ToastKitDemo.xcodeproj
+swift run ToastKitDemo
 ```
 
-The project shares one SwiftUI demo implementation between two app targets:
-
-- `ToastKitDemo`: iOS 16+ demo
-- `ToastKitDemo macOS`: macOS 13+ demo
-
-Select the corresponding scheme and run it on an iOS simulator or on your Mac. The demo automatically plays a short toast showcase on launch and also includes manual buttons for each toast type. Use the macOS target to validate the real `NSWindow` presentation path; Xcode Canvas previews do not host ToastKit's separate presentation window.
-
-Build either demo target from the command line:
-
-```bash
-xcodebuild \
-  -project Examples/ToastKitDemo/ToastKitDemo.xcodeproj \
-  -scheme ToastKitDemo \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' \
-  -configuration Debug \
-  build
-
-xcodebuild \
-  -project Examples/ToastKitDemo/ToastKitDemo.xcodeproj \
-  -scheme 'ToastKitDemo macOS' \
-  -destination 'generic/platform=macOS' \
-  -configuration Debug \
-  build
-```
+The demo exercises ToastKit through a real macOS app window, including its separate `NSWindow` presentation path. It automatically plays a short toast showcase on launch and also includes manual buttons for each toast type. Xcode Canvas previews do not host ToastKit's separate presentation window.
 
 To record a GIF:
 
