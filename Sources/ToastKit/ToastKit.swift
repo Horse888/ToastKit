@@ -735,6 +735,7 @@ public struct ToastStyle: Sendable {
     public var foregroundColor: Color
     public var font: Font
     public var symbolFont: Font
+    public var monospacedDigits: Bool
     public var horizontalPadding: CGFloat
     public var verticalPadding: CGFloat
     public var contentHorizontalPadding: CGFloat
@@ -760,6 +761,7 @@ public struct ToastStyle: Sendable {
         foregroundColor: Color = .primary,
         font: Font = .system(size: 16, weight: .medium),
         symbolFont: Font = .system(size: 22, weight: .semibold),
+        monospacedDigits: Bool = true,
         horizontalPadding: CGFloat = 10,
         verticalPadding: CGFloat = 10,
         contentHorizontalPadding: CGFloat = 30,
@@ -784,6 +786,7 @@ public struct ToastStyle: Sendable {
         self.foregroundColor = foregroundColor
         self.font = font
         self.symbolFont = symbolFont
+        self.monospacedDigits = monospacedDigits
         self.horizontalPadding = horizontalPadding
         self.verticalPadding = verticalPadding
         self.contentHorizontalPadding = contentHorizontalPadding
@@ -875,7 +878,12 @@ public struct CommonToast: View {
             }
 
             if let msg = toastInfo.msg {
-                toastMessage(msg)
+                if style.monospacedDigits {
+                    toastMessage(msg)
+                        .monospacedDigit()
+                } else {
+                    toastMessage(msg)
+                }
             }
         }
         .font(style.font)

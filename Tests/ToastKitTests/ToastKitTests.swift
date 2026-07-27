@@ -53,7 +53,12 @@ import Testing
     #expect(defaultStyle.topPadding == initializedStyle.topPadding)
     #expect(defaultStyle.cornerRadius == initializedStyle.cornerRadius)
     #expect(defaultStyle.animationDuration == initializedStyle.animationDuration)
+    #expect(defaultStyle.monospacedDigits == initializedStyle.monospacedDigits)
     #expect(String(describing: defaultStyle.symbolFont) == String(describing: initializedStyle.symbolFont))
+}
+
+@Test func toastStyleAllowsDisablingMonospacedDigits() {
+    #expect(!ToastStyle(monospacedDigits: false).monospacedDigits)
 }
 
 @Test func dragTransitionDismissesUpwardAndDownwardGestures() {

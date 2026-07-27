@@ -168,6 +168,7 @@ ToastKit.configure(
         foregroundColor: .primary,
         font: .system(size: 15, weight: .semibold),
         symbolFont: .system(size: 22, weight: .bold),
+        monospacedDigits: true,
         horizontalPadding: 22,
         verticalPadding: 12,
         contentHorizontalPadding: 24,
@@ -185,7 +186,7 @@ Available style options:
 
 - Background colors for success, warning, error, and loading states
 - Border colors for success, warning, error, and loading states
-- Text color, text font, and SF Symbol font
+- Text color, text font, SF Symbol font, and monospaced-digit setting (enabled by default)
 - Horizontal and vertical content padding
 - Top spacing and screen-edge padding
 - Corner radius, border width, and shadow
