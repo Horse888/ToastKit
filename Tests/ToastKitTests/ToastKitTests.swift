@@ -44,6 +44,13 @@ import Testing
     #expect(!ToastType.error.isLoading)
 }
 
+@Test func toastTypesDistinguishKindsForTransitions() {
+    #expect(ToastType.success.isSameKind(as: .success))
+    #expect(ToastType.loading(.blue).isSameKind(as: .loading(.red)))
+    #expect(!ToastType.success.isSameKind(as: .warning))
+    #expect(!ToastType.loading(.blue).isSameKind(as: .success))
+}
+
 @Test func defaultToastStyleMatchesInitializerDefaults() {
     let defaultStyle = ToastStyle.default
     let initializedStyle = ToastStyle()

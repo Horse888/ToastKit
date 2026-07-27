@@ -81,6 +81,15 @@ public enum ToastKit {
             return
         }
 
+        if canTransitionPresentedToast(with: toastInfo, isModal: isModal) {
+            dismissTask?.cancel()
+            dismissTask = nil
+            currentDuration = duration
+            toastInfoStore?.transition(to: toastInfo)
+            scheduleDismissal(after: duration)
+            return
+        }
+
         let store = ToastInfoStore(toastInfo: toastInfo)
         toastInfoStore = store
         currentPresentation = .toastInfo(isModal: isModal)
@@ -228,6 +237,18 @@ public enum ToastKit {
         }
 
         guard toastInfoStore?.toastInfo.type.isLoading == true else {
+            return false
+        }
+
+        return window?.hasPresentedContent == true
+    }
+
+    private static func canTransitionPresentedToast(with toastInfo: ToastInfo, isModal: Bool) -> Bool {
+        guard let currentPresentation, currentPresentation.isToastInfo, currentPresentation.isModal == isModal else {
+            return false
+        }
+
+        guard let toastInfoStore, !toastInfoStore.toastInfo.type.isSameKind(as: toastInfo.type) else {
             return false
         }
 
@@ -723,14 +744,39 @@ extension ToastType {
 
         return false
     }
+
+    func isSameKind(as other: ToastType) -> Bool {
+        switch (self, other) {
+        case (.success, .success), (.warning, .warning), (.error, .error), (.loading, .loading):
+            true
+        default:
+            false
+        }
+    }
 }
 
 @MainActor
 private final class ToastInfoStore: ObservableObject {
     @Published var toastInfo: ToastInfo
+    @Published private(set) var outgoingToastInfo: ToastInfo?
+    @Published private(set) var transitionID = 0
 
     init(toastInfo: ToastInfo) {
         self.toastInfo = toastInfo
+    }
+
+    func transition(to toastInfo: ToastInfo) {
+        outgoingToastInfo = self.toastInfo
+        self.toastInfo = toastInfo
+        transitionID &+= 1
+    }
+
+    func clearOutgoingToast(for transitionID: Int) {
+        guard self.transitionID == transitionID else {
+            return
+        }
+
+        outgoingToastInfo = nil
     }
 }
 
@@ -972,9 +1018,53 @@ public struct CommonToast: View {
 private struct LiveCommonToast: View {
     @ObservedObject var store: ToastInfoStore
     let style: ToastStyle
+    @State private var outgoingOffset: CGFloat = 0
+    @State private var outgoingScale: CGFloat = 1
+    @State private var outgoingBlurRadius: CGFloat = 0
+    @State private var outgoingOpacity = 1.0
 
     var body: some View {
-        CommonToast(toastInfo: store.toastInfo, style: style)
+        ZStack {
+            if let outgoingToastInfo = store.outgoingToastInfo {
+                CommonToast(toastInfo: outgoingToastInfo, style: style)
+                    .offset(y: outgoingOffset)
+                    .scaleEffect(outgoingScale)
+                    .blur(radius: outgoingBlurRadius)
+                    .opacity(outgoingOpacity)
+                    .zIndex(0)
+            }
+
+            CommonToast(toastInfo: store.toastInfo, style: style)
+                .zIndex(1)
+        }
+        .onChange(of: store.transitionID) { transitionID in
+            animateOutgoingToast(for: transitionID)
+        }
+    }
+
+    private func animateOutgoingToast(for transitionID: Int) {
+        outgoingOffset = 0
+        outgoingScale = 1
+        outgoingBlurRadius = 0
+        outgoingOpacity = 1
+
+        DispatchQueue.main.async {
+            guard store.transitionID == transitionID else {
+                return
+            }
+
+            withAnimation(.easeOut(duration: 0.28)) {
+                outgoingOffset = 110
+                outgoingScale = 0.88
+                outgoingBlurRadius = 12
+                outgoingOpacity = 0
+            }
+        }
+
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(300))
+            store.clearOutgoingToast(for: transitionID)
+        }
     }
 }
 
