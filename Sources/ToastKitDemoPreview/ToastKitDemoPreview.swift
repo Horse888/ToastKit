@@ -1,4 +1,5 @@
 import SwiftUI
+import ToastKit
 
 public struct ToastKitDemoPreview: View {
     @State private var isModal = false

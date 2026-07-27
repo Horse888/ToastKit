@@ -15,6 +15,10 @@ let package = Package(
             name: "ToastKit",
             targets: ["ToastKit"]
         ),
+        .library(
+            name: "ToastKitDemoPreview",
+            targets: ["ToastKitDemoPreview"]
+        ),
         .executable(
             name: "ToastKitDemo",
             targets: ["ToastKitDemo"]
@@ -29,9 +33,16 @@ let package = Package(
                 .enableUpcomingFeature("ApproachableConcurrency"),
             ],
         ),
+        .target(
+            name: "ToastKitDemoPreview",
+            dependencies: ["ToastKit"],
+            swiftSettings: [
+                .enableUpcomingFeature("ApproachableConcurrency"),
+            ],
+        ),
         .executableTarget(
             name: "ToastKitDemo",
-            dependencies: ["ToastKit"],
+            dependencies: ["ToastKitDemoPreview"],
             swiftSettings: [
                 .enableUpcomingFeature("ApproachableConcurrency"),
             ],

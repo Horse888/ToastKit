@@ -1,5 +1,5 @@
 import SwiftUI
-import ToastKit
+import ToastKitDemoPreview
 
 @main
 struct ToastKitDemoApp: App {

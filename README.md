@@ -221,13 +221,16 @@ The iOS target should be built with an iPhoneOS SDK and triple, as shown above.
 
 ## Demo App
 
-The package includes a runnable macOS SwiftUI demo target. Open `Package.swift` in Xcode and select the `ToastKitDemo` scheme, or run it from the command line:
+The package includes separate targets for Canvas previews and for running the macOS demo:
+
+- Select the `ToastKitDemoPreview` scheme in Xcode to use SwiftUI Canvas. Keeping previews in a library target avoids the `ENABLE_DEBUG_DYLIB` requirement that Xcode applies to executable targets.
+- Select the `ToastKitDemo` scheme to run the app, or launch it from the command line:
 
 ```bash
 swift run ToastKitDemo
 ```
 
-The demo exercises ToastKit through a real macOS app window, including its separate `NSWindow` presentation path. It automatically plays a short toast showcase on launch and also includes manual buttons for each toast type. Xcode Canvas previews do not host ToastKit's separate presentation window.
+The runnable demo exercises ToastKit through a real macOS app window, including its separate `NSWindow` presentation path. It automatically plays a short toast showcase on launch and also includes manual buttons for each toast type. Canvas renders the shared demo interface, but it does not host ToastKit's separate presentation window.
 
 To record a GIF:
 
