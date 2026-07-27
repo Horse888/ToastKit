@@ -225,15 +225,27 @@ Open the demo project in Xcode:
 open Examples/ToastKitDemo/ToastKitDemo.xcodeproj
 ```
 
-Select the `ToastKitDemo` scheme, choose an iOS simulator, and run it. The demo automatically plays a short toast showcase on launch and also includes manual buttons for each toast type.
+The project shares one SwiftUI demo implementation between two app targets:
 
-To build it from the command line:
+- `ToastKitDemo`: iOS 16+ demo
+- `ToastKitDemo macOS`: macOS 13+ demo
+
+Select the corresponding scheme and run it on an iOS simulator or on your Mac. The demo automatically plays a short toast showcase on launch and also includes manual buttons for each toast type. Use the macOS target to validate the real `NSWindow` presentation path; Xcode Canvas previews do not host ToastKit's separate presentation window.
+
+Build either demo target from the command line:
 
 ```bash
 xcodebuild \
   -project Examples/ToastKitDemo/ToastKitDemo.xcodeproj \
   -scheme ToastKitDemo \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' \
+  -configuration Debug \
+  build
+
+xcodebuild \
+  -project Examples/ToastKitDemo/ToastKitDemo.xcodeproj \
+  -scheme 'ToastKitDemo macOS' \
+  -destination 'generic/platform=macOS' \
   -configuration Debug \
   build
 ```
