@@ -651,9 +651,14 @@ struct ToastHostView<Content: View>: View {
     }
 
     private func interactiveContent(presentationOffset: CGFloat) -> some View {
-        content
+        ViewThatFits(in: .horizontal) {
+            content
+                .fixedSize(horizontal: true, vertical: true)
+
+            content
+                .fixedSize(horizontal: false, vertical: true)
+        }
             .frame(maxWidth: ToastKit.currentStyle.maxWidth)
-            .fixedSize(horizontal: false, vertical: true)
             .background {
                 GeometryReader { proxy in
                     Color.clear.preference(
