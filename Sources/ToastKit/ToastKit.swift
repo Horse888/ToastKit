@@ -70,35 +70,23 @@ public enum ToastKit {
     }
 
     public static func show(_ toastInfo: ToastInfo, duration: TimeInterval = 3, isModal: Bool = false) {
-        if canUpdatePresentedLoadingToast(with: toastInfo, isModal: isModal) {
-            dismissTask?.cancel()
-            dismissTask = nil
-            currentDuration = duration
-            withAnimation(.easeInOut(duration: 0.2)) {
-                toastInfoStore?.toastInfo = toastInfo
-            }
-            scheduleDismissal(after: duration)
+        if canAppendPresentedToast(isModal: isModal) {
+            toastInfoStore?.show(toastInfo, duration: duration)
             return
         }
 
-        if canTransitionPresentedToast(with: toastInfo, isModal: isModal) {
-            dismissTask?.cancel()
-            dismissTask = nil
-            currentDuration = duration
-            toastInfoStore?.transition(to: toastInfo)
-            scheduleDismissal(after: duration)
-            return
+        let store = ToastInfoStore(toastInfo: toastInfo, duration: duration) {
+            ToastKit.hide(reason: .timeout)
         }
-
-        let store = ToastInfoStore(toastInfo: toastInfo)
         toastInfoStore = store
         currentPresentation = .toastInfo(isModal: isModal)
 
-        let didPresent = present(duration: duration, isModal: isModal) {
+        let didPresent = present(duration: 0, isModal: isModal) {
             LiveCommonToast(store: store, style: style)
         }
 
         if !didPresent {
+            store.cancelAllEntries()
             toastInfoStore = nil
             currentPresentation = nil
         }
@@ -114,6 +102,7 @@ public enum ToastKit {
         isModal: Bool = false,
         @ViewBuilder content: @escaping () -> Content
     ) {
+        toastInfoStore?.cancelAllEntries()
         toastInfoStore = nil
         currentPresentation = .custom(isModal: isModal)
 
@@ -154,6 +143,7 @@ public enum ToastKit {
         dismissTask?.cancel()
         dismissTask = nil
         currentDuration = 0
+        toastInfoStore?.cancelAllEntries()
 
         if let hideAction {
             hideAction(reason)
@@ -165,6 +155,7 @@ public enum ToastKit {
 
     static func finishHide() {
         hideAction = nil
+        toastInfoStore?.cancelAllEntries()
         toastInfoStore = nil
         currentPresentation = nil
         pendingInteractiveFrames = nil
@@ -227,32 +218,12 @@ public enum ToastKit {
         #endif
     }
 
-    private static func canUpdatePresentedLoadingToast(with toastInfo: ToastInfo, isModal: Bool) -> Bool {
-        guard toastInfo.type.isLoading else {
-            return false
-        }
-
+    private static func canAppendPresentedToast(isModal: Bool) -> Bool {
         guard let currentPresentation, currentPresentation.isToastInfo, currentPresentation.isModal == isModal else {
             return false
         }
 
-        guard toastInfoStore?.toastInfo.type.isLoading == true else {
-            return false
-        }
-
-        return window?.hasPresentedContent == true
-    }
-
-    private static func canTransitionPresentedToast(with toastInfo: ToastInfo, isModal: Bool) -> Bool {
-        guard let currentPresentation, currentPresentation.isToastInfo, currentPresentation.isModal == isModal else {
-            return false
-        }
-
-        guard let toastInfoStore, !toastInfoStore.toastInfo.type.isSameKind(as: toastInfo.type) else {
-            return false
-        }
-
-        return window?.hasPresentedContent == true
+        return toastInfoStore != nil && window?.hasPresentedContent == true
     }
 }
 
@@ -757,27 +728,105 @@ extension ToastType {
 
 @MainActor
 private final class ToastInfoStore: ObservableObject {
-    @Published var toastInfo: ToastInfo
-    @Published private(set) var outgoingToastInfo: ToastInfo?
-    @Published private(set) var transitionID = 0
+    @Published private(set) var entries: [ToastStackEntry] = []
+    @Published private(set) var layoutVersion = 0
 
-    init(toastInfo: ToastInfo) {
-        self.toastInfo = toastInfo
+    private let onAllEntriesDismissed: () -> Void
+    private var dismissalTasks: [UUID: Task<Void, Never>] = [:]
+
+    init(toastInfo: ToastInfo, duration: TimeInterval, onAllEntriesDismissed: @escaping () -> Void) {
+        self.onAllEntriesDismissed = onAllEntriesDismissed
+        show(toastInfo, duration: duration)
     }
 
-    func transition(to toastInfo: ToastInfo) {
-        outgoingToastInfo = self.toastInfo
-        self.toastInfo = toastInfo
-        transitionID &+= 1
-    }
-
-    func clearOutgoingToast(for transitionID: Int) {
-        guard self.transitionID == transitionID else {
+    func show(_ toastInfo: ToastInfo, duration: TimeInterval) {
+        if let topEntry = entries.first, topEntry.toastInfo.type.isLoading, toastInfo.type.isLoading {
+            entries[0].toastInfo = toastInfo
+            resetDismissal(for: topEntry.id, duration: duration)
+            layoutVersion &+= 1
             return
         }
 
-        outgoingToastInfo = nil
+        let entry = ToastStackEntry(toastInfo: toastInfo)
+        entries.insert(entry, at: 0)
+        scheduleDismissal(for: entry.id, duration: duration)
+
+        while entries.filter({ !$0.isDismissing }).count > 3 {
+            guard let oldestActiveEntry = entries.reversed().first(where: { !$0.isDismissing }) else {
+                break
+            }
+
+            dismissEntry(id: oldestActiveEntry.id)
+        }
+
+        layoutVersion &+= 1
     }
+
+    func cancelAllEntries() {
+        dismissalTasks.values.forEach { $0.cancel() }
+        dismissalTasks = [:]
+        entries = []
+        layoutVersion &+= 1
+    }
+
+    private func resetDismissal(for entryID: UUID, duration: TimeInterval) {
+        dismissalTasks[entryID]?.cancel()
+        dismissalTasks[entryID] = nil
+        scheduleDismissal(for: entryID, duration: duration)
+    }
+
+    private func scheduleDismissal(for entryID: UUID, duration: TimeInterval) {
+        guard duration > 0 else {
+            return
+        }
+
+        dismissalTasks[entryID] = Task { [weak self] in
+            do {
+                try await Task.sleep(for: .seconds(duration))
+                try Task.checkCancellation()
+                self?.dismissEntry(id: entryID)
+            } catch {
+                // The toast was replaced, hidden, or updated before its timeout.
+            }
+        }
+    }
+
+    private func dismissEntry(id: UUID) {
+        guard let index = entries.firstIndex(where: { $0.id == id }), !entries[index].isDismissing else {
+            return
+        }
+
+        dismissalTasks[id]?.cancel()
+        dismissalTasks[id] = nil
+        entries[index].isDismissing = true
+        layoutVersion &+= 1
+
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(280))
+            self?.removeEntry(id: id, notifyWhenEmpty: true)
+        }
+    }
+
+    private func removeEntry(id: UUID, notifyWhenEmpty: Bool) {
+        guard entries.contains(where: { $0.id == id }) else {
+            return
+        }
+
+        dismissalTasks[id]?.cancel()
+        dismissalTasks[id] = nil
+        entries.removeAll { $0.id == id }
+        layoutVersion &+= 1
+
+        if notifyWhenEmpty, entries.isEmpty {
+            onAllEntriesDismissed()
+        }
+    }
+}
+
+private struct ToastStackEntry: Identifiable {
+    let id = UUID()
+    var toastInfo: ToastInfo
+    var isDismissing = false
 }
 
 private enum ToastPresentation {
@@ -1018,54 +1067,40 @@ public struct CommonToast: View {
 private struct LiveCommonToast: View {
     @ObservedObject var store: ToastInfoStore
     let style: ToastStyle
-    @State private var outgoingOffset: CGFloat = 0
-    @State private var outgoingScale: CGFloat = 1
-    @State private var outgoingBlurRadius: CGFloat = 0
-    @State private var outgoingOpacity = 1.0
 
     var body: some View {
         ZStack {
-            if let outgoingToastInfo = store.outgoingToastInfo {
-                CommonToast(toastInfo: outgoingToastInfo, style: style)
-                    .offset(y: outgoingOffset)
-                    .scaleEffect(outgoingScale)
-                    .blur(radius: outgoingBlurRadius)
-                    .opacity(outgoingOpacity)
-                    .zIndex(0)
-            }
+            ForEach(Array(store.entries.enumerated()), id: \.element.id) { index, entry in
+                let appearance = appearance(for: index)
 
-            CommonToast(toastInfo: store.toastInfo, style: style)
-                .zIndex(1)
+                CommonToast(toastInfo: entry.toastInfo, style: style)
+                    .offset(y: appearance.offsetY + (entry.isDismissing ? 110 : 0))
+                    .scaleEffect(appearance.scale * (entry.isDismissing ? 0.88 : 1))
+                    .blur(radius: appearance.blurRadius + (entry.isDismissing ? 10 : 0))
+                    .opacity(entry.isDismissing ? 0 : 1)
+                    .zIndex(Double(3 - index))
+                    .animation(.easeOut(duration: 0.28), value: entry.isDismissing)
+            }
         }
-        .onChange(of: store.transitionID) { transitionID in
-            animateOutgoingToast(for: transitionID)
-        }
+        .animation(.spring(response: 0.3, dampingFraction: 0.82), value: store.layoutVersion)
     }
 
-    private func animateOutgoingToast(for transitionID: Int) {
-        outgoingOffset = 0
-        outgoingScale = 1
-        outgoingBlurRadius = 0
-        outgoingOpacity = 1
-
-        DispatchQueue.main.async {
-            guard store.transitionID == transitionID else {
-                return
-            }
-
-            withAnimation(.easeOut(duration: 0.28)) {
-                outgoingOffset = 110
-                outgoingScale = 0.88
-                outgoingBlurRadius = 12
-                outgoingOpacity = 0
-            }
-        }
-
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(300))
-            store.clearOutgoingToast(for: transitionID)
+    private func appearance(for index: Int) -> ToastStackAppearance {
+        switch index {
+        case 0:
+            ToastStackAppearance(offsetY: 0, scale: 1, blurRadius: 0)
+        case 1:
+            ToastStackAppearance(offsetY: 18, scale: 0.94, blurRadius: 2)
+        default:
+            ToastStackAppearance(offsetY: 34, scale: 0.88, blurRadius: 4)
         }
     }
+}
+
+private struct ToastStackAppearance {
+    let offsetY: CGFloat
+    let scale: CGFloat
+    let blurRadius: CGFloat
 }
 
 private struct ToastSymbolEffectModifier: ViewModifier {

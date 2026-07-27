@@ -196,7 +196,8 @@ Available style options:
 ## Behavior Notes
 
 - ToastKit presents from the best available foreground `UIWindowScene` on iOS, and from a dedicated floating `NSWindow` on macOS.
-- Showing a new toast replaces the current toast and resets the dismissal timer.
+- Up to three active built-in toasts can be visible at once. New toasts appear at the top; older entries step down, shrink, and soften until their individual timeout dismisses them with the downward drag animation. When a fourth toast arrives, the oldest toast begins that dismissal immediately, even if its own timeout has not elapsed.
+- Consecutive loading updates replace the current loading toast in place and reset only that toast's timer.
 - `ToastKit.showError` logs the error message through `OSLog`.
 - Non-modal mode only captures touches inside the toast hit area; the rest of the overlay window passes touches through.
 - Drag dismissal reports `.dragUp` or `.dragDown` internally, and programmatic dismissal uses `.programmatic`.
