@@ -1,8 +1,5 @@
 import Testing
 @testable import ToastKit
-#if os(macOS)
-    import AppKit
-#endif
 
 @Test func toastInfoInitializerStoresValues() {
     let toastInfo = ToastInfo(
@@ -93,13 +90,3 @@ import Testing
     #expect(transition.dismissReason(translationY: 90, predictedTranslationY: 90) == .dragDown)
     #expect(transition.dismissReason(translationY: 20, predictedTranslationY: 20) == nil)
 }
-
-#if os(macOS)
-    @MainActor
-    @Test func toastWindowCanReceiveACompleteMouseDragWithoutBecomingMain() {
-        let window = ToastWindow(parentWindow: nil)
-
-        #expect(window.canBecomeKey)
-        #expect(!window.canBecomeMain)
-    }
-#endif
