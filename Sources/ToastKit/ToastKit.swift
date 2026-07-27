@@ -397,6 +397,14 @@ final class ToastWindow: UIWindow {
 }
 #elseif os(macOS)
 final class ToastWindow: NSWindow {
+    override var canBecomeKey: Bool {
+        true
+    }
+
+    override var canBecomeMain: Bool {
+        false
+    }
+
     var passesThroughBackground = true {
         didSet {
             hostingView?.passesThroughBackground = passesThroughBackground
@@ -454,6 +462,8 @@ final class ToastWindow: NSWindow {
     }
 
     func hidePresentedContent() {
+        let shouldRestoreParentKeyWindow = isKeyWindow
+
         contentView = nil
         hostingView = nil
         passesThroughBackground = true
@@ -464,6 +474,10 @@ final class ToastWindow: NSWindow {
         }
 
         orderOut(nil)
+
+        if shouldRestoreParentKeyWindow {
+            parentToastWindow?.makeKey()
+        }
     }
 
     static func bestAvailableParentWindow() -> NSWindow? {
