@@ -19,10 +19,6 @@ let package = Package(
             name: "ToastKitDemoPreview",
             targets: ["ToastKitDemoPreview"]
         ),
-        .executable(
-            name: "ToastKitDemo",
-            targets: ["ToastKitDemo"]
-        ),
     ],
     targets: [
         // Targets are the basic building blocks of a package, defining a module or a test suite.
@@ -36,13 +32,6 @@ let package = Package(
         .target(
             name: "ToastKitDemoPreview",
             dependencies: ["ToastKit"],
-            swiftSettings: [
-                .enableUpcomingFeature("ApproachableConcurrency"),
-            ],
-        ),
-        .executableTarget(
-            name: "ToastKitDemo",
-            dependencies: ["ToastKitDemoPreview"],
             swiftSettings: [
                 .enableUpcomingFeature("ApproachableConcurrency"),
             ],
