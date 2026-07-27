@@ -1089,10 +1089,6 @@ private struct LiveCommonToast: View {
                 animatesNumericText: store.animatesNumericText
             )
                 .offset(y: store.isIncomingToastTransitioning ? -(presentationHeight + style.topPadding) : 0)
-                .animation(
-                    .spring(response: style.animationDuration, dampingFraction: 0.82),
-                    value: store.isIncomingToastTransitioning
-                )
                 .zIndex(1)
         }
         .onChange(of: store.transitionID) { transitionID in
