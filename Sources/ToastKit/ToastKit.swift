@@ -638,6 +638,8 @@ struct ToastHostView<Content: View>: View {
                 dismiss(reason: reason)
             }
 
+            triggerAppearanceHapticIfNeeded()
+
             DispatchQueue.main.async {
                 withAnimation(.spring(response: ToastKit.currentStyle.animationDuration, dampingFraction: 0.82)) {
                     isVisible = true
@@ -648,6 +650,16 @@ struct ToastHostView<Content: View>: View {
             ToastKit.setHideAction(nil)
         }
         .animation(.interactiveSpring(response: 0.35, dampingFraction: 0.82), value: dragOffset)
+    }
+
+    private func triggerAppearanceHapticIfNeeded() {
+        #if os(iOS)
+            guard ToastKit.currentStyle.hapticFeedbackEnabled else { return }
+
+            let feedbackGenerator = UIImpactFeedbackGenerator(style: .light)
+            feedbackGenerator.prepare()
+            feedbackGenerator.impactOccurred(intensity: 0.7)
+        #endif
     }
 
     private func interactiveContent(presentationOffset: CGFloat) -> some View {
@@ -910,6 +922,7 @@ public struct ToastStyle: Sendable {
     public var shadowY: CGFloat
     public var modalOverlayColor: Color
     public var animationDuration: Double
+    public var hapticFeedbackEnabled: Bool
 
     public init(
         successBackgroundColor: Color = .green.opacity(0.12),
@@ -936,7 +949,8 @@ public struct ToastStyle: Sendable {
         shadowX: CGFloat = 0,
         shadowY: CGFloat = 5,
         modalOverlayColor: Color = .black.opacity(0.18),
-        animationDuration: Double = 0.3
+        animationDuration: Double = 0.3,
+        hapticFeedbackEnabled: Bool = true
     ) {
         self.successBackgroundColor = successBackgroundColor
         self.warningBackgroundColor = warningBackgroundColor
@@ -963,6 +977,7 @@ public struct ToastStyle: Sendable {
         self.shadowY = shadowY
         self.modalOverlayColor = modalOverlayColor
         self.animationDuration = animationDuration
+        self.hapticFeedbackEnabled = hapticFeedbackEnabled
     }
 
     public static let `default` = ToastStyle()

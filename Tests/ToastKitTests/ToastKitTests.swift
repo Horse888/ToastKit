@@ -77,6 +77,8 @@ import Testing
     #expect(defaultStyle.topPadding == initializedStyle.topPadding)
     #expect(defaultStyle.cornerRadius == initializedStyle.cornerRadius)
     #expect(defaultStyle.animationDuration == initializedStyle.animationDuration)
+    #expect(defaultStyle.hapticFeedbackEnabled)
+    #expect(defaultStyle.hapticFeedbackEnabled == initializedStyle.hapticFeedbackEnabled)
     #expect(defaultStyle.monospacedDigits == initializedStyle.monospacedDigits)
     #expect(String(describing: defaultStyle.symbolFont) == String(describing: initializedStyle.symbolFont))
 }
@@ -87,6 +89,10 @@ import Testing
 
 @Test func toastStyleAllowsCustomMaximumWidth() {
     #expect(ToastStyle(maxWidth: 320).maxWidth == 320)
+}
+
+@Test func toastStyleAllowsDisablingHapticFeedback() {
+    #expect(!ToastStyle(hapticFeedbackEnabled: false).hapticFeedbackEnabled)
 }
 
 @Test func dragTransitionDismissesUpwardAndDownwardGestures() {

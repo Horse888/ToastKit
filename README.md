@@ -178,7 +178,8 @@ ToastKit.configure(
         shadowRadius: 24,
         shadowY: 5,
         modalOverlayColor: .black.opacity(0.18),
-        animationDuration: 0.3
+        animationDuration: 0.3,
+        hapticFeedbackEnabled: true
     )
 )
 ```
@@ -188,6 +189,7 @@ Available style options:
 - Background colors for success, warning, error, and loading states
 - Border colors for success, warning, error, and loading states
 - Text color, text font, SF Symbol font, and monospaced-digit setting (enabled by default)
+- Light appearance haptic feedback on iOS (enabled by default)
 - Horizontal and vertical content padding
 - Top spacing and screen-edge padding
 - Corner radius, border width, and shadow
