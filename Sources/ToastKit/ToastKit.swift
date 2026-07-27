@@ -70,12 +70,12 @@ public enum ToastKit {
     }
 
     public static func show(_ toastInfo: ToastInfo, duration: TimeInterval = 3, isModal: Bool = false) {
-        if canUpdatePresentedLoadingToast(with: toastInfo, isModal: isModal) {
+        if canUpdatePresentedToast(with: toastInfo, isModal: isModal) {
             dismissTask?.cancel()
             dismissTask = nil
             currentDuration = duration
             withAnimation(.easeInOut(duration: 0.2)) {
-                toastInfoStore?.toastInfo = toastInfo
+                toastInfoStore?.update(to: toastInfo)
             }
             scheduleDismissal(after: duration)
             return
@@ -227,16 +227,12 @@ public enum ToastKit {
         #endif
     }
 
-    private static func canUpdatePresentedLoadingToast(with toastInfo: ToastInfo, isModal: Bool) -> Bool {
-        guard toastInfo.type.isLoading else {
-            return false
-        }
-
+    private static func canUpdatePresentedToast(with toastInfo: ToastInfo, isModal: Bool) -> Bool {
         guard let currentPresentation, currentPresentation.isToastInfo, currentPresentation.isModal == isModal else {
             return false
         }
 
-        guard toastInfoStore?.toastInfo.type.isLoading == true else {
+        guard let toastInfoStore, toastInfoStore.toastInfo.type.isSameKind(as: toastInfo.type) else {
             return false
         }
 
@@ -634,10 +630,6 @@ struct ToastHostView<Content: View>: View {
 
     private func interactiveContent(presentationOffset: CGFloat) -> some View {
         content
-            .offset(y: presentationOffset + offsetY)
-            .scaleEffect(scale)
-            .opacity(toastOpacity)
-            .blur(radius: blurRadius)
             .fixedSize(horizontal: !isModal, vertical: false)
             .background {
                 GeometryReader { proxy in
@@ -648,6 +640,10 @@ struct ToastHostView<Content: View>: View {
                 }
             }
             .contentShape(Rectangle())
+            .offset(y: presentationOffset + offsetY)
+            .scaleEffect(scale)
+            .opacity(toastOpacity)
+            .blur(radius: blurRadius)
             .highPriorityGesture(
                 DragGesture(minimumDistance: 2)
                     .onChanged { _ in
@@ -752,17 +748,51 @@ extension ToastType {
     }
 }
 
+func shouldAnimateNumericText(from previousToastInfo: ToastInfo, to toastInfo: ToastInfo) -> Bool {
+    guard previousToastInfo.type.isSameKind(as: toastInfo.type),
+          let previousValue = previousToastInfo.msg.flatMap({ toastNumericValue(in: $0) }),
+          let value = toastInfo.msg.flatMap({ toastNumericValue(in: $0) })
+    else {
+        return false
+    }
+
+    return previousValue != value
+}
+
+func toastNumericValue(in message: String) -> Double? {
+    for token in message.split(whereSeparator: { !"0123456789.-".contains($0) }) {
+        let candidate = String(token)
+
+        guard candidate != "-", candidate != ".", candidate != "-." else {
+            continue
+        }
+
+        if let value = Double(candidate) {
+            return value
+        }
+    }
+
+    return nil
+}
+
 @MainActor
 private final class ToastInfoStore: ObservableObject {
     @Published var toastInfo: ToastInfo
     @Published private(set) var outgoingToastInfo: ToastInfo?
     @Published private(set) var transitionID = 0
+    @Published private(set) var animatesNumericText = false
 
     init(toastInfo: ToastInfo) {
         self.toastInfo = toastInfo
     }
 
+    func update(to toastInfo: ToastInfo) {
+        animatesNumericText = shouldAnimateNumericText(from: self.toastInfo, to: toastInfo)
+        self.toastInfo = toastInfo
+    }
+
     func transition(to toastInfo: ToastInfo) {
+        animatesNumericText = false
         outgoingToastInfo = self.toastInfo
         self.toastInfo = toastInfo
         transitionID &+= 1
@@ -914,11 +944,13 @@ public struct ToastStyle: Sendable {
 public struct CommonToast: View {
     public let toastInfo: ToastInfo
     public let style: ToastStyle
+    let animatesNumericText: Bool
     @State private var symbolAnimationTrigger = false
 
-    public init(toastInfo: ToastInfo, style: ToastStyle = .default) {
+    public init(toastInfo: ToastInfo, style: ToastStyle = .default, animatesNumericText: Bool = false) {
         self.toastInfo = toastInfo
         self.style = style
+        self.animatesNumericText = animatesNumericText
     }
 
     private var symbolName: String? {
@@ -975,39 +1007,17 @@ public struct CommonToast: View {
 
     @ViewBuilder
     private func toastMessage(_ msg: String) -> some View {
-        if #available(iOS 17.0, macOS 14.0, *), let numericValue = numericValue(in: msg) {
+        if #available(iOS 17.0, macOS 14.0, *), animatesNumericText, let numericValue = toastNumericValue(in: msg) {
             Text(msg)
                 .lineSpacing(4)
                 .multilineTextAlignment(.leading)
                 .contentTransition(.numericText(value: numericValue))
-                .animation(.snappy(duration: 0.25), value: numericValue)
-        } else if #available(iOS 17.0, macOS 14.0, *) {
-            Text(msg)
-                .lineSpacing(4)
-                .multilineTextAlignment(.leading)
-                .contentTransition(.numericText())
-                .animation(.snappy(duration: 0.25), value: msg)
+                .animation(.smooth(duration: 0.25), value: numericValue)
         } else {
             Text(msg)
                 .lineSpacing(4)
                 .multilineTextAlignment(.leading)
         }
-    }
-
-    private func numericValue(in message: String) -> Double? {
-        for token in message.split(whereSeparator: { !"0123456789.-".contains($0) }) {
-            let candidate = String(token)
-
-            guard candidate != "-", candidate != ".", candidate != "-." else {
-                continue
-            }
-
-            if let value = Double(candidate) {
-                return value
-            }
-        }
-
-        return nil
     }
 }
 
@@ -1031,7 +1041,11 @@ private struct LiveCommonToast: View {
                     .zIndex(0)
             }
 
-            CommonToast(toastInfo: store.toastInfo, style: style)
+            CommonToast(
+                toastInfo: store.toastInfo,
+                style: style,
+                animatesNumericText: store.animatesNumericText
+            )
                 .zIndex(1)
         }
         .onChange(of: store.transitionID) { transitionID in

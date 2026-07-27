@@ -51,6 +51,21 @@ import Testing
     #expect(!ToastType.loading(.blue).isSameKind(as: .success))
 }
 
+@Test func numericTextAnimationRequiresSameToastKindAndChangingNumber() {
+    #expect(shouldAnimateNumericText(
+        from: ToastInfo(type: .loading(.blue), msg: "Uploading 20%"),
+        to: ToastInfo(type: .loading(.red), msg: "Uploading 45%")
+    ))
+    #expect(!shouldAnimateNumericText(
+        from: ToastInfo(type: .success, msg: "Saved 20 files"),
+        to: ToastInfo(type: .error, msg: "Saved 45 files")
+    ))
+    #expect(!shouldAnimateNumericText(
+        from: ToastInfo(type: .warning, msg: "Network unstable"),
+        to: ToastInfo(type: .warning, msg: "Network restored")
+    ))
+}
+
 @Test func defaultToastStyleMatchesInitializerDefaults() {
     let defaultStyle = ToastStyle.default
     let initializedStyle = ToastStyle()
