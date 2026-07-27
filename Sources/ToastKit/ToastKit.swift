@@ -25,6 +25,8 @@ public enum ToastKit {
     private static var hideAction: ((ToastDismissReason) -> Void)?
     private static var toastInfoStore: ToastInfoStore?
     private static var currentPresentation: ToastPresentation?
+    private static var pendingInteractiveFrames: [CGRect]?
+    private static var isInteractiveFrameUpdateScheduled = false
 
     public static func configure(style: ToastStyle) {
         self.style = style
@@ -39,7 +41,32 @@ public enum ToastKit {
     }
 
     static func setInteractiveFrames(_ frames: [CGRect]) {
-        window?.interactiveFrames = frames
+        guard pendingInteractiveFrames != frames, window?.interactiveFrames != frames else {
+            return
+        }
+
+        pendingInteractiveFrames = frames
+
+        guard !isInteractiveFrameUpdateScheduled else {
+            return
+        }
+
+        isInteractiveFrameUpdateScheduled = true
+        DispatchQueue.main.async {
+            isInteractiveFrameUpdateScheduled = false
+
+            guard let pendingInteractiveFrames else {
+                return
+            }
+
+            self.pendingInteractiveFrames = nil
+
+            guard window?.interactiveFrames != pendingInteractiveFrames else {
+                return
+            }
+
+            window?.interactiveFrames = pendingInteractiveFrames
+        }
     }
 
     public static func show(_ toastInfo: ToastInfo, duration: TimeInterval = 3, isModal: Bool = false) {
@@ -131,6 +158,8 @@ public enum ToastKit {
         hideAction = nil
         toastInfoStore = nil
         currentPresentation = nil
+        pendingInteractiveFrames = nil
+        isInteractiveFrameUpdateScheduled = false
 
         window?.hidePresentedContent()
     }
@@ -176,11 +205,14 @@ public enum ToastKit {
         window = toastWindow
         return toastWindow
         #elseif os(macOS)
+        let parentWindow = ToastWindow.bestAvailableParentWindow()
+
         if let window {
+            window.attachIfNeeded(to: parentWindow)
             return window
         }
 
-        let toastWindow = ToastWindow()
+        let toastWindow = ToastWindow(parentWindow: parentWindow)
         window = toastWindow
         return toastWindow
         #endif
@@ -348,10 +380,11 @@ final class ToastWindow: NSWindow {
         }
     }
     private var hostingView: ToastHostingViewProtocol?
+    private weak var parentToastWindow: NSWindow?
 
-    init() {
+    init(parentWindow: NSWindow?) {
         super.init(
-            contentRect: NSScreen.main?.frame ?? .zero,
+            contentRect: parentWindow?.frame ?? NSScreen.main?.frame ?? .zero,
             styleMask: .borderless,
             backing: .buffered,
             defer: false
@@ -363,6 +396,7 @@ final class ToastWindow: NSWindow {
         hasShadow = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         isReleasedWhenClosed = false
+        attachIfNeeded(to: parentWindow)
     }
 
     var hasPresentedContent: Bool {
@@ -370,14 +404,24 @@ final class ToastWindow: NSWindow {
     }
 
     func present<Content: View>(host: ToastHostView<Content>, isModal: Bool) {
+        attachIfNeeded(to: Self.bestAvailableParentWindow())
+        syncFrameToParentWindow()
+
         let hostingView = ToastHostingView(rootView: host)
         hostingView.passesThroughBackground = !isModal
         hostingView.interactiveFrames = interactiveFrames
+        hostingView.frame = contentLayoutRect
+        hostingView.autoresizingMask = [.width, .height]
         self.hostingView = hostingView
         contentView = hostingView
-        setFrame(NSScreen.main?.frame ?? .zero, display: true)
         alphaValue = 1
-        orderFrontRegardless()
+
+        if let parentToastWindow {
+            parentToastWindow.addChildWindow(self, ordered: .above)
+            orderFront(nil)
+        } else {
+            orderFrontRegardless()
+        }
     }
 
     func hidePresentedContent() {
@@ -385,7 +429,48 @@ final class ToastWindow: NSWindow {
         hostingView = nil
         passesThroughBackground = true
         interactiveFrames = []
+
+        if let parentToastWindow {
+            parentToastWindow.removeChildWindow(self)
+        }
+
         orderOut(nil)
+    }
+
+    static func bestAvailableParentWindow() -> NSWindow? {
+        let windows = NSApp.windows.filter { candidate in
+            !(candidate is ToastWindow) && candidate.canBecomeMain
+        }
+
+        return [NSApp.keyWindow, NSApp.mainWindow]
+            .compactMap { $0 }
+            .first(where: { candidate in
+                !(candidate is ToastWindow) && candidate.canBecomeMain
+            })
+            ?? windows.first(where: { $0.isVisible })
+            ?? windows.first
+    }
+
+    func attachIfNeeded(to parentWindow: NSWindow?) {
+        guard parentToastWindow !== parentWindow else {
+            syncFrameToParentWindow()
+            return
+        }
+
+        if let parentToastWindow {
+            parentToastWindow.removeChildWindow(self)
+        }
+
+        parentToastWindow = parentWindow
+        syncFrameToParentWindow()
+    }
+
+    private func syncFrameToParentWindow() {
+        let targetFrame = parentToastWindow?.frame ?? NSScreen.main?.frame ?? .zero
+
+        if frame != targetFrame {
+            setFrame(targetFrame, display: true)
+        }
     }
 }
 
@@ -457,14 +542,19 @@ struct ToastHostView<Content: View>: View {
                         .padding(.horizontal, ToastKit.currentStyle.contentHorizontalPadding)
                 }
             } else {
-                VStack {
+                VStack(spacing: 0) {
                     if isVisible {
-                        interactiveContent
-                            .padding(.top, ToastKit.currentStyle.topPadding)
+                        HStack(spacing: 0) {
+                            Spacer(minLength: 0)
+                            interactiveContent
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.top, ToastKit.currentStyle.topPadding)
                     }
 
                     Spacer()
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
         .coordinateSpace(name: "ToastKitRoot")
@@ -492,6 +582,7 @@ struct ToastHostView<Content: View>: View {
             .scaleEffect(scale)
             .opacity(toastOpacity)
             .blur(radius: blurRadius)
+            .fixedSize(horizontal: !isModal, vertical: false)
             .transition(
                 .move(edge: .top)
                     .combined(with: .opacity)
