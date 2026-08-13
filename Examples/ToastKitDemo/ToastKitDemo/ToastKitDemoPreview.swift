@@ -4,6 +4,7 @@ import ToastKit
 public struct ToastKitDemoPreview: View {
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
     @State private var isModal = false
+    @State private var placement = ToastPlacement.top
     @State private var duration = 2.0
     @State private var didRunShowcase = false
     @State private var loadingTask: Task<Void, Never>?
@@ -45,56 +46,75 @@ public struct ToastKitDemoPreview: View {
                 .ignoresSafeArea()
             }
 
-            VStack(alignment: .leading, spacing: 22) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("ToastKit")
-                        .font(.system(size: 42, weight: .bold, design: .rounded))
-                    Text("Elegant, interactive toast notifications for SwiftUI")
-                        .font(.headline)
-                        .foregroundStyle(.secondary)
-                }
-
-                VStack(spacing: 14) {
-                    Toggle("Modal overlay", isOn: $isModal)
-                        .toggleStyle(.switch)
-
-                    HStack {
-                        Text("Duration")
-                        Spacer()
-                        Text(duration == 0 ? "Manual" : "\(duration.formatted(.number.precision(.fractionLength(0))))s")
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("ToastKit")
+                            .font(.system(size: 42, weight: .bold, design: .rounded))
+                        Text("Elegant, interactive toast notifications for SwiftUI")
+                            .font(.headline)
                             .foregroundStyle(.secondary)
                     }
 
-                    Slider(value: $duration, in: 0...5, step: 1)
+                    VStack(spacing: 14) {
+                        Toggle("Modal overlay", isOn: $isModal)
+                            .toggleStyle(.switch)
+
+                        Picker("Placement", selection: $placement) {
+                            Text("Top").tag(ToastPlacement.top)
+                            Text("Bottom").tag(ToastPlacement.bottom)
+                        }
+                        .pickerStyle(.segmented)
+
+                        HStack {
+                            Text("Duration")
+                            Spacer()
+                            Text(duration == 0 ? "Manual" : "\(duration.formatted(.number.precision(.fractionLength(0))))s")
+                                .foregroundStyle(.secondary)
+                        }
+
+                        Slider(value: $duration, in: 0...5, step: 1)
+                    }
+                    .padding(18)
+                    .background(.regularMaterial, in: .rect(cornerRadius: 16, style: .continuous))
+
+                    VStack(spacing: 12) {
+                        DemoButton(title: "Success", symbol: "checkmark.circle.fill") {
+                            show(.success)
+                        }
+
+                        DemoButton(title: "Warning", symbol: "exclamationmark.triangle.fill") {
+                            show(.warning)
+                        }
+
+                        DemoButton(title: "Error", symbol: "xmark.circle.fill") {
+                            show(.error)
+                        }
+
+                        DemoButton(title: "Loading", symbol: "progress.indicator") {
+                            runLoadingDemo()
+                        }
+
+                        DemoButton(title: "Custom", symbol: "sparkles") {
+                            showCustomToast()
+                        }
+
+                        DemoButton(title: "Undo Snackbar", symbol: "arrow.uturn.backward") {
+                            showUndoSnackbar()
+                        }
+
+                        DemoButton(title: "Expandable Banner", symbol: "rectangle.expand.vertical") {
+                            showExpandableBanner()
+                        }
+                    }
+
+                    Spacer(minLength: 0)
                 }
-                .padding(18)
-                .background(.regularMaterial, in: .rect(cornerRadius: 16, style: .continuous))
-
-                VStack(spacing: 12) {
-                    DemoButton(title: "Success", symbol: "checkmark.circle.fill") {
-                        show(.success)
-                    }
-
-                    DemoButton(title: "Warning", symbol: "exclamationmark.triangle.fill") {
-                        show(.warning)
-                    }
-
-                    DemoButton(title: "Error", symbol: "xmark.octagon.fill") {
-                        show(.error)
-                    }
-
-                    DemoButton(title: "Loading", symbol: "arrow.triangle.2.circlepath") {
-                        runLoadingDemo()
-                    }
-
-                    DemoButton(title: "Custom", symbol: "sparkles") {
-                        showCustomToast()
-                    }
-                }
-
-                Spacer()
+                .padding(24)
             }
-            .padding(24)
+        }
+        .onDisappear {
+            cancelLoadingDemo()
         }
 //        .onAppear {
 //            configureToastStyle()
@@ -153,7 +173,59 @@ public struct ToastKitDemoPreview: View {
 //    }
 
     private func show(_ demoToast: DemoToast) {
-        ToastKit.show(demoToast.toastInfo, duration: duration, isModal: isModal)
+        cancelLoadingDemo()
+        ToastKit.show(
+            demoToast.toastInfo,
+            options: ToastPresentationOptions(
+                placement: placement,
+                lifetime: .seconds(duration),
+                isModal: isModal
+            )
+        )
+    }
+
+    private func showUndoSnackbar() {
+        cancelLoadingDemo()
+        ToastKit.show(
+            ToastInfo(
+                type: .success,
+                msg: "Item archived",
+                action: ToastAction(title: "Undo") {
+                    ToastKit.show(
+                        ToastInfo(type: .success, msg: "Archive undone"),
+                        options: ToastPresentationOptions(placement: .bottom)
+                    )
+                }
+            ),
+            options: ToastPresentationOptions(
+                placement: .bottom,
+                lifetime: .automatic,
+                isModal: isModal
+            )
+        )
+    }
+
+    private func showExpandableBanner() {
+        cancelLoadingDemo()
+        ToastKit.show(
+            ToastInfo(
+                type: .warning,
+                msg: "Sync needs your attention",
+                detail: "Two records could not be uploaded. Long-press or use the details button to keep this banner on screen while you review the full message.",
+                action: ToastAction(title: "Retry", dismissAfterPerforming: false) {
+                    ToastKit.show(
+                        ToastInfo(type: .loading(.blue), msg: "Retrying sync…"),
+                        options: ToastPresentationOptions(placement: .bottom)
+                    )
+                }
+            ),
+            options: ToastPresentationOptions(
+                placement: placement,
+                lifetime: .automatic,
+                interaction: .expandable,
+                isModal: isModal
+            )
+        )
     }
 
     private func runLoadingDemo() {
@@ -165,20 +237,33 @@ public struct ToastKitDemoPreview: View {
                 await MainActor.run {
                     ToastKit.show(
                         ToastInfo(type: .loading(.blue), msg: loadingMessage(for: progress)),
-                        duration: 0,
-                        isModal: isModal
+                        options: ToastPresentationOptions(
+                            placement: placement,
+                            lifetime: .untilDismissed,
+                            isModal: isModal
+                        )
                     )
                 }
 
-                try? await Task.sleep(for: .milliseconds(loadingDelay(for: progress)))
+                do {
+                    try await Task.sleep(for: .milliseconds(loadingDelay(for: progress)))
+                } catch {
+                    return
+                }
             }
+
+            guard !Task.isCancelled else { return }
 
             await MainActor.run {
                 ToastKit.show(
                     ToastInfo(type: .success, msg: "Everything is in sync."),
-                    duration: duration,
-                    isModal: isModal
+                    options: ToastPresentationOptions(
+                        placement: placement,
+                        lifetime: .seconds(duration),
+                        isModal: isModal
+                    )
                 )
+                loadingTask = nil
             }
         }
     }
@@ -218,7 +303,14 @@ public struct ToastKitDemoPreview: View {
     }
 
     private func showCustomToast() {
-        ToastKit.show(duration: duration, isModal: isModal) {
+        cancelLoadingDemo()
+        ToastKit.show(
+            options: ToastPresentationOptions(
+                placement: placement,
+                lifetime: .seconds(duration),
+                isModal: isModal
+            )
+        ) {
             HStack(spacing: 12) {
                 Image(systemName: "sparkles")
                     .font(.system(size: 22, weight: .bold))
@@ -240,6 +332,11 @@ public struct ToastKitDemoPreview: View {
             .background(.regularMaterial, in: Capsule())
             .padding(.horizontal, 24)
         }
+    }
+
+    private func cancelLoadingDemo() {
+        loadingTask?.cancel()
+        loadingTask = nil
     }
 
     private func runShowcase() async {

@@ -1,6 +1,6 @@
 # ToastKit
 
-ToastKit is a small SwiftUI toast presenter for iOS and macOS apps. It shows lightweight status messages in a dedicated presentation window, supports blocking modal overlays, and lets users drag the toast up or down to dismiss it.
+ToastKit is a small SwiftUI feedback presenter for iOS and macOS apps. It supports short status toasts, bottom action snackbars, and expandable notification-style banners in a dedicated presentation window. It also supports blocking modal overlays and interactive dismissal.
 
 ## Screenshots
 <p align="center">
@@ -37,6 +37,8 @@ Then add `ToastKit` to your app target dependencies and import it where you pres
 import ToastKit
 ```
 
+The semantic placement, action, and expandable-banner APIs documented below are currently available on `main` and will be included in the next tagged release; the `from: "1.0.0"` rule continues to install the latest published tag.
+
 ## Basic Usage
 
 Show a built-in toast:
@@ -48,7 +50,7 @@ ToastKit.show(
 )
 ```
 
-Built-in success, warning, error, and loading toasts show a default SF Symbol automatically. On iOS 17 and later, the symbol also uses SwiftUI symbol effects when it appears; iOS 16 shows a static symbol.
+Built-in success, warning, error, and loading toasts show a default SF Symbol automatically. On iOS 17/macOS 14 and later, the symbol also uses SwiftUI symbol effects when it appears; older systems show a static symbol. Continuous and spatial symbol effects stop when Reduce Motion is enabled.
 
 Show an error:
 
@@ -70,6 +72,62 @@ ToastKit.show(
     duration: 0
 )
 ```
+
+Positive durations are capped at 24 hours to keep delayed work within a safe range. Negative or non-finite durations fall back to the default three seconds instead of reaching Swift's duration conversion with an invalid value.
+
+## Placement, Lifetime, and Actions
+
+Use the options API for semantic presentation behavior:
+
+```swift
+ToastKit.show(
+    ToastInfo(type: .success, msg: "Saved"),
+    options: ToastPresentationOptions(
+        placement: .bottom,
+        lifetime: .automatic
+    )
+)
+```
+
+Available lifetimes are `.automatic`, `.seconds(...)`, and `.untilDismissed`. Automatic status toasts use three seconds, action snackbars use eight seconds, and loading feedback remains visible until it is replaced or hidden.
+
+Add one short action for Undo, Retry, or View:
+
+```swift
+ToastKit.show(
+    ToastInfo(
+        type: .success,
+        msg: "Item archived",
+        action: ToastAction(title: "Undo") {
+            restoreItem()
+        }
+    ),
+    options: ToastPresentationOptions(
+        placement: .bottom,
+        lifetime: .automatic
+    )
+)
+```
+
+The action is a real SwiftUI `Button`. By default, ToastKit starts dismissing the action's own presentation before it invokes the handler, so a replacement shown by the handler receives a new identity and can't be hidden by stale cleanup work. Set `dismissAfterPerforming: false` when the action manages presentation itself.
+
+For longer notification-style content, supply `detail` and enable expandable interaction:
+
+```swift
+ToastKit.show(
+    ToastInfo(
+        type: .warning,
+        msg: "Sync needs your attention",
+        detail: "Two records could not be uploaded. Review the connection and retry."
+    ),
+    options: ToastPresentationOptions(
+        placement: .top,
+        interaction: .expandable
+    )
+)
+```
+
+Pressing pauses the timer. A long press or the visible details control expands and pins the banner; when an automatic timer exists, the user can resume it, and every expanded banner can be closed explicitly. Expand and dismiss are also exposed as accessibility actions.
 
 ## Modal and Non-modal Modes
 
@@ -107,8 +165,8 @@ Default symbols:
 
 - `.success`: `checkmark.circle.fill`
 - `.warning`: `exclamationmark.triangle.fill`
-- `.error`: `xmark.octagon.fill`
-- `.loading`: `arrow.triangle.2.circlepath`
+- `.error`: `xmark.circle.fill`
+- `.loading`: `progress.indicator`
 
 Override the SF Symbol for any built-in toast:
 
@@ -174,6 +232,7 @@ ToastKit.configure(
         contentHorizontalPadding: 24,
         maxWidth: 450,
         topPadding: 14,
+        bottomPadding: 14,
         cornerRadius: 999,
         shadowRadius: 24,
         shadowY: 5,
@@ -191,19 +250,28 @@ Available style options:
 - Text color, text font, SF Symbol font, and monospaced-digit setting (enabled by default)
 - Light appearance haptic feedback on iOS (enabled by default)
 - Horizontal and vertical content padding
-- Top spacing and screen-edge padding
+- Maximum toast width and screen-edge padding
+- Top and bottom screen-edge padding
 - Corner radius, border width, and shadow
 - Modal overlay color
 - Presentation animation duration
 
 ## Behavior Notes
 
-- ToastKit presents from the best available foreground `UIWindowScene` on iOS, and from a dedicated floating `NSWindow` on macOS.
-- Showing a new toast replaces the current toast and resets the dismissal timer. Consecutive loading updates replace the current loading toast in place.
-- Toasts enter from above the screen, using a notification-style drop animation.
-- `ToastKit.showError` logs the error message through `OSLog`.
+- ToastKit presents from the foreground `UIWindowScene` that owns the current key window on iOS when one is available. On macOS it requires a visible, active app window and attaches a dedicated floating child window to it.
+- Showing a new built-in toast of the same kind updates the current toast in place. A different kind can transition inside the current compatible host; incompatible placement, interaction, modal, or timed-versus-persistent semantics create a new presentation. Every accepted update resets the dismissal timer.
+- Top toasts enter from above and bottom snackbars enter from below. Dragging toward either edge dismisses; Reduce Motion uses a fade.
+- Press, hover, and drag pause automatic dismissal. Expandable banners can be pinned, resumed, or explicitly closed.
+- Keyboard focus on an action, details, pin/resume, or close control also pauses automatic dismissal.
+- Reduce Motion replaces large entrance, exit, blur, scale, numeric, and continuous loading effects with short fades. Reduce Transparency adds an opaque base behind toast surfaces.
+- Built-in message toasts expose combined static-text semantics and request an accessibility announcement. Consecutive loading progress updates are not repeatedly announced.
+- `ToastKit.showError` logs only that an error toast was presented; the supplied message body is never written to Unified Logging.
+- Callers should still avoid putting passwords, tokens, or other secrets in visible toast text, especially when a screen can be recorded or shared.
 - Non-modal mode only captures touches inside the toast hit area; the rest of the overlay window passes touches through.
+- Non-modal overlays preserve the current key window and text-input focus. Modal overlays temporarily take focus and restore the previous key window when hidden.
 - Drag dismissal reports `.dragUp` or `.dragDown` internally, and programmatic dismissal uses `.programmatic`.
+
+See [the feedback-shape and community research](docs/toast-ux-research.md) for when to choose Toast, Snackbar, Banner, Inline status, Progress HUD, Alert, Sheet, or a system notification, plus the planned queue and multi-window milestones.
 
 ## Development
 
