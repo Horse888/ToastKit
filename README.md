@@ -1,4 +1,6 @@
 # ToastKit
+开工先读 [任务规格](tasks/spec.md)、[计划](tasks/plan.md)、[任务清单](tasks/todo.md)：保留公开 API、用户未提交改动及发行/依赖变更的专门授权门槛。Apple 包测试须按[全局目录规则](/Users/zy/.codex/development-guidelines/apple-platform.md)先核验本包实际 Xcode DerivedData，优先选择覆盖所需测试的 Xcode 后端；Swift CLI 必须显式使用核验目录作为 scratch，不能裸跑后生成包内 `.build`。
+
 
 ToastKit is a small SwiftUI feedback presenter for iOS and macOS apps. It supports short status toasts, bottom action snackbars, and expandable notification-style banners in a dedicated presentation window. It also supports blocking modal overlays and interactive dismissal.
 

@@ -1,4 +1,6 @@
 # Implementation Plan: ToastKit Hardening and Semantic Feedback
+> 下方 `/tmp` 与既往命令只记录当时验证，不是当前目录默认。后续构建/测试按[全局 Apple 规则](/Users/zy/.codex/development-guidelines/apple-platform.md)核验真实 Xcode 目录，当前任务限制优先，历史通过不代表新版验收。
+
 
 ## Overview
 

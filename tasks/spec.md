@@ -1,4 +1,6 @@
 # Spec: ToastKit Reliability and Semantic Feedback
+> 测试目录修正：下方历史裸 SwiftPM 命令不得直接照抄。按[全局 Apple 规则](/Users/zy/.codex/development-guidelines/apple-platform.md)核验本包 Xcode 目录，使用覆盖所需测试的 Xcode 后端或显式 Swift scratch；不改变本规格的 API、依赖和发行授权边界。
+
 
 ## Objective
 
